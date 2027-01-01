@@ -1,4 +1,4 @@
-import { PIRATES, pirate } from './data/pirates.js';
+import { PIRATES, TRAINER, pirate } from './data/pirates.js';
 import { LINES, SUBJECTS } from './data/lines.js';
 import { LEVELS, Match, STEPS, ladder, shuffle } from './engine.js';
 import { Fighter, pitchOf, portrait } from './art/fighter.js';
@@ -127,14 +127,15 @@ function burst(x, y) {
 // ---- Choices ----
 
 /** Ask for one of several lines. Resolves to an index, or null when time runs out. */
-function choose({ title, options, seconds, effect = null, special = null }) {
+function choose({ title, options, seconds, effect = null, special = null, stock = null }) {
   return new Promise((resolve, reject) => {
     const c = { options, seconds, left: seconds, effect, resolve, reject, special: false, shuffled: false, beat: 0 };
     c.buttons = options.map((text, i) => {
-      const words = effect === 'ink' ? text.split(' ').map((w, n) => ((n * 7 + i * 3 + w.length) % 5 < 2 ? el('span', { className: 'ink' }, w) : w)) : [text];
+      const last = stock && i === options.length - 1;
+      const words = effect === 'ink' && !last ? text.split(' ').map((w, n) => ((n * 7 + i * 3 + w.length) % 5 < 2 ? el('span', { className: 'ink' }, w) : w)) : [text];
       const line = el('span');
       words.forEach((w, n) => line.append(n ? ' ' : '', w));
-      return el('button', { type: 'button', className: 'choice', onclick: () => settle(i) }, el('kbd', {}, String(i + 1)), line);
+      return el('button', { type: 'button', className: 'choice', onclick: () => settle(i) }, el('kbd', {}, String(i + 1)), line, ...(last ? [el('small', {}, stock.free ? 'holds your ground, once' : 'costs a step')] : []));
     });
     c.fill = el('i');
     c.time = el('div', { className: 'time' }, c.fill);
@@ -144,7 +145,7 @@ function choose({ title, options, seconds, effect = null, special = null }) {
       fx(c.special ? 'special' : 'move');
     } }, `S: ${special.name}`);
     c.toggle = toggle;
-    c.list = el('div', { id: 'choices', className: options.length > 4 ? 'six' : '' }, ...c.buttons);
+    c.list = el('div', { id: 'choices', className: options.length > 5 ? 'six' : '' }, ...c.buttons);
     panel.replaceChildren(el('header', {}, el('span', {}, title), toggle, c.time), c.list);
     panel.hidden = false;
     world.choice = c;
@@ -199,6 +200,7 @@ async function say(side, text, act = 'talk') {
   speech.textContent = text;
   speech.style.left = `${Math.max(25, Math.min(75, (f.goal / ROOM.w) * 100))}%`;
   speech.style.color = pirate(f.id).color;
+  speech.classList.toggle('high', f.id === TRAINER.id);
   speech.hidden = false;
   mumble(pitchOf(f.id), text);
   await wait(seconds, true);
@@ -220,7 +222,7 @@ async function strike(r) {
   const m = world.match;
   const w = world.fighters[r.winner];
   const l = world.fighters[1 - r.winner];
-  const clashes = 3 + r.steps;
+  const clashes = r.steps ? 3 + r.steps : 2;
   const from = [w.goal, l.goal];
   const to = [spot(r.winner, m.lead), spot(1 - r.winner, m.lead)];
   for (let i = 1; i <= clashes; i++) {
@@ -233,6 +235,11 @@ async function strike(r) {
     fx('clash');
     burst((w.x + l.x) / 2, ROOM.floor - (i % 2 ? 42 : 30));
     await wait(0.12);
+  }
+  if (!r.steps) {
+    for (const f of [w, l]) f.act('guard', 0.4);
+    await wait(0.4);
+    return;
   }
   w.act('lunge', 0.4);
   await wait(0.1);
@@ -253,12 +260,12 @@ async function strike(r) {
 
 /** Play a full fight and return the winning side. `humans` says which sides people control. */
 async function fight({ a, b, scene, note, humans, level, rung = 0, practice = false }) {
-  const m = new Match(a, b, { level, practice });
+  const m = new Match(a, b, { level });
   cast(scene, a, b);
   show(null);
   world.match = m;
   world.fighting = true;
-  playTune(SCENES.findIndex((s) => s.id === scene) + 1, rung === 8);
+  playTune(SCENES.findIndex((s) => s.id === scene) + 1, rung === PIRATES.length - 2);
   panel.replaceChildren();
   panel.hidden = false;
   world.fighters.forEach((f, i) => {
@@ -267,7 +274,11 @@ async function fight({ a, b, scene, note, humans, level, rung = 0, practice = fa
     f.act('walk', 1.9);
   });
   await announce(note, `${pirate(a).name} against ${pirate(b).name}`, 2.3);
-  while (m.champion === null) await exchange(m, humans, rung);
+  for (;;) {
+    while (m.champion === null) await exchange(m, humans, rung);
+    if (!practice) break;
+    await resetMachine(m);
+  }
   const won = m.champion;
   fx('win');
   await say(won, pirate(m.sides[won].id).win, 'win');
@@ -276,10 +287,28 @@ async function fight({ a, b, scene, note, humans, level, rung = 0, practice = fa
   return won;
 }
 
+/** End a practice bout: the machine breaks down or gloats, then both square up again. */
+async function resetMachine(m) {
+  const won = m.champion;
+  const engine = world.fighters[1];
+  const lines = won === 0 ? TRAINER.breakdowns : TRAINER.gloats;
+  panel.replaceChildren();
+  fx(won === 0 ? 'win' : 'tick');
+  await say(1, shuffle(lines, Math.random)[0], won === 0 ? 'yield' : 'win');
+  if (won === 0) {
+    for (let i = 0; i < 3; i++) { fx('hit'); engine.x += i % 2 ? 3 : -3; await wait(0.25); }
+    fx('special');
+  }
+  world.sword = null;
+  m.restart();
+  world.fighters.forEach((f, i) => { f.armed = true; f.act('walk', 1.1); f.go(spot(i, 0), 1.1); });
+  await wait(1.2);
+}
+
 /** Add a warning to a prompt when that side is one step from losing. */
 function prompt(m, side, text) {
   const back = side ? m.lead : -m.lead;
-  return back === STEPS - 1 && !m.practice ? `${text}. One more step back and you lose` : text;
+  return back === STEPS - 1 ? `${text}. One more step back and you lose` : text;
 }
 
 /** Play one insult and its comeback. */
@@ -305,12 +334,12 @@ async function exchange(m, humans, rung) {
     await announce(p.special.name, p.special.text, 1.5);
   }
   await say(from, ex.text);
-  logInsult(p.id, ex.subject);
+  logInsult(ex.author, ex.subject);
   let index;
   world.fighters[to].act('think');
   if (humans[to]) {
     speech.hidden = false;
-    ({ index } = await choose({ title: prompt(m, to, both ? `${q.name}, pick a comeback` : 'Pick a comeback'), options: ex.options.map((o) => o.text), seconds: ex.seconds, effect: ex.effect }));
+    ({ index } = await choose({ title: prompt(m, to, both ? `${q.name}, pick a comeback` : 'Pick a comeback'), options: ex.options.map((o) => o.text), seconds: ex.seconds, effect: ex.effect, stock: ex.options.at(-1) }));
     speech.hidden = true;
   } else {
     waiting(`${q.name} is thinking`);
@@ -321,9 +350,9 @@ async function exchange(m, humans, rung) {
   const r = m.answer(index);
   if (r.reply) await say(to, r.reply.text);
   else await announce('Too slow', `${q.name} had nothing to say`, 1.1);
-  if (r.correct) logInsult(p.id, r.subject, r.reply.text);
+  if (r.correct) logInsult(r.author, r.subject, r.reply.text);
   await strike(r);
-  if (m.practice && !r.correct && humans[to]) await reveal(r);
+  if (q.id !== TRAINER.id && p.id === TRAINER.id && !r.correct) await reveal(r);
 }
 
 /** Say what the computer is doing in the panel. */
@@ -361,8 +390,8 @@ function verbs(actions, ...words) {
 function arcade(id, level, rivals = ladder(id), rung = 0) {
   run(async () => {
     const foe = rivals[rung];
-    const won = (await fight({ a: id, b: foe, scene: pirate(foe).home, note: rung === 8 ? 'Final fight' : `Fight ${rung + 1} of 9`, humans: [true, false], level, rung })) === 0;
-    if (won && rung === 8) return ending(id);
+    const won = (await fight({ a: id, b: foe, scene: pirate(foe).home, note: rung === rivals.length - 1 ? 'Final fight' : `Fight ${rung + 1} of ${rivals.length}`, humans: [true, false], level, rung })) === 0;
+    if (won && rung === rivals.length - 1) return ending(id);
     verbs([won ? button('Next fight', () => arcade(id, level, rivals, rung + 1)) : button('Fight again', () => arcade(id, level, rivals, rung)), button('Main menu', title)]);
   });
 }
@@ -376,7 +405,7 @@ function ending(id) {
   world.fighters[1].act('yield');
   world.fighters[1].armed = false;
   verbs([button('Pick another pirate', () => select('arcade')), button('Main menu', title)],
-    el('p', {}, `${pirate(id).name} has the last word. Nine rivals beaten, and the ladder finished with ${save.cleared.length} of ${PIRATES.length} pirates.`));
+    el('p', {}, `${pirate(id).name} has the last word. Every rival beaten, and the ladder finished with ${save.cleared.length} of ${PIRATES.length} pirates.`));
 }
 
 /** Play a single match, then offer a rematch. */
@@ -407,7 +436,7 @@ function title() {
 /** Choose pirates, one side at a time. */
 function select(mode, first = null) {
   clearFight();
-  const two = mode !== 'arcade';
+  const two = mode === 'duel';
   const bio = el('div', { className: 'bio' });
   /** Describe the pirate under the pointer or focus. */
   const describe = (p) => {
@@ -421,6 +450,7 @@ function select(mode, first = null) {
     const c = canvas(56, 64);
     portrait(c, p.id, Boolean(first));
     const card = button(c, () => {
+      if (mode === 'practice') return single(p.id, TRAINER.id, TRAINER.home, mode, save.level);
       if (!two) return arcade(p.id, save.level);
       return first ? stages(mode, first, p.id) : select(mode, p.id);
     }, `card${first === p.id ? ' on' : ''}`);
@@ -433,14 +463,14 @@ function select(mode, first = null) {
     b.setAttribute('aria-pressed', String(save.level === k));
     return b;
   });
-  const heading = !two ? 'Pick your pirate' : mode === 'duel' ? `Player ${first ? 2 : 1}, pick your pirate` : first ? 'Pick your rival' : 'Pick your pirate';
+  const heading = !two ? 'Pick your pirate' : mode === 'duel' ? `Player ${first ? 2 : 1}, pick your pirate` : 'Pick your pirate';
   show(el('div', { className: 'page' }, bar(heading), el('div', { className: 'pick' }, el('div', { className: 'grid' }, ...cards), bio),
     el('fieldset', {}, el('legend', {}, 'Difficulty'), ...levels)), '.card');
 }
 
 /** Choose where to fight. */
 function stages(mode, a, b) {
-  const thumbs = SCENES.map((s) => {
+  const thumbs = SCENES.filter((s) => s.id !== TRAINER.home).map((s) => {
     const c = canvas(ROOM.w, ROOM.h);
     drawScene(c.getContext('2d'), s.id, 2, true);
     const t = button(c, () => single(a, b, s.id, mode, save.level), 'thumb');
@@ -454,7 +484,7 @@ function stages(mode, a, b) {
 function logbook(id) {
   const keys = Object.keys(SUBJECTS);
   const heard = (p) => keys.filter((k) => `${p}:${k}` in save.log);
-  const tabs = PIRATES.map((p) => {
+  const tabs = [...PIRATES, TRAINER].map((p) => {
     const b = button(el('span', {}, p.name), () => logbook(p.id), 'tab');
     b.append(el('span', {}, `${heard(p.id).length}/16`));
     b.setAttribute('aria-pressed', String(p.id === id));
@@ -474,6 +504,7 @@ function howTo() {
     'The right comeback drives your rival back a step and gives you the next insult. A wrong one, or silence, drives you back instead.',
     'Three steps back from the middle and the fight is lost. Win an exchange to take the ground back.',
     'All pirates trade insults on the same 16 subjects, each in their own words. Learn what an insult is really about and you can answer it as anyone.',
+    'Stuck? The last reply on the list fits any insult. The first time in a fight it holds your ground. After that it costs you a step.',
     'Every exchange builds flair, and winning builds it faster. When your signature move appears, press S before you insult to use it.',
     'Use the mouse or touch, the arrow keys and Enter, or the number keys. Space skips speech and Escape pauses.'];
   show(el('div', { className: 'page' }, bar('How to play'), el('ul', { className: 'howto' }, ...lines.map((l) => el('li', {}, l)))));
@@ -514,7 +545,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.key === 'Escape' && !world.paused && world.fighting) { e.preventDefault(); togglePause(); return; }
   if (world.paused) return;
-  if (world.choice && /^[1-6]$/.test(e.key)) {
+  if (world.choice && /^[1-7]$/.test(e.key)) {
     const b = world.choice.buttons[e.key - 1];
     if (b && !b.classList.contains('unseen')) b.click();
   } else if (e.key.toLowerCase() === 's' && world.choice?.toggle) world.choice.toggle.click();

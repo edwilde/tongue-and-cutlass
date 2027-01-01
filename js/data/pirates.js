@@ -27,10 +27,22 @@ export const PIRATES = [
   { id: 'otto', name: 'Eight-Arm Otto', job: 'Octopus of fortune', color: '#ffa4e0', home: 'whalebone', nerve: 2, flair: 4,
     special: { id: 'ink', name: 'Ink Cloud', text: 'Words are blotted out of every comeback' },
     win: 'I would clap, but we would be here all night.', lose: 'Two hearts broken. One to go.' },
+  { id: 'nell', name: 'Nell Pockets', job: 'Trainee pirate, first day', color: '#c8e87a', home: 'harbour', nerve: 3, flair: 3,
+    special: { id: 'squall', name: 'Pop Quiz', text: 'Half the time to answer' },
+    win: 'I won? I won! Does anybody have a pen?', lose: 'That is fine. The handbook has a whole chapter on this.' },
+  { id: 'hester', name: 'Dame Hester', job: 'Retired sword master, keen gardener', color: '#ffb3a0', home: 'beach', nerve: 4, flair: 2,
+    special: { id: 'riposte', name: 'Old Habits', text: 'Hester holds her ground even if answered' },
+    win: 'Lovely. Now, about that weeding.', lose: 'Well done, dear. I shall put the kettle on.' },
   { id: 'marrow', name: 'Jack Marrow', job: 'Dead since last century', color: '#9dffce', home: 'lighthouse', nerve: 4, flair: 4,
     special: { id: 'dread', name: 'Dead Silence', text: 'Comebacks appear one at a time' },
     win: 'Welcome aboard. The hours are long.', lose: 'You cannot be serious. I was already dead.' },
 ];
 
-/** Find a pirate by id. */
-export const pirate = (id) => PIRATES.find((p) => p.id === id);
+/** The training machine, met only in practice. It reads insults from cards written by everybody. */
+export const TRAINER = { id: 'engine', name: 'The Bickering Engine', job: 'Training machine', color: '#ffe08a', home: 'loft', nerve: 3, flair: 3,
+  special: { id: 'shuffle', name: 'Jammed Gears', text: 'Comebacks change places halfway' },
+  breakdowns: ['Out of order. Please kick this machine and try again.', 'Ow. Ow. Ow. Is anybody going to pick up my head?', 'Congratulations. You have beaten a boiler. Tell your friends.', 'The parrot would like a word with you about overtime.'],
+  gloats: ['Lesson over. Please insert dignity and try again.', 'You have been beaten by a bucket. Certificates are at the door.', 'Your score is: oh dear. Resetting, out of pity.', 'The parrot says it was not even pedalling.'] };
+
+/** Find a pirate, or the training machine, by id. */
+export const pirate = (id) => (id === TRAINER.id ? TRAINER : PIRATES.find((p) => p.id === id));

@@ -93,6 +93,20 @@ const LOOKS = {
       '.......kkkk.......', '.....kkKKgKkk.....', '...kkKKKKKKKKkkk..', '..gggkkkkkkkkggg..', '..sqqssssss.......', '.sqqssspssss......', '.sqssssssssss.....', '.sspsssssssss.....',
       '.Ssssssssyyyy.....', '.SSspsssyyeeys....', '..SSssssyyyyys....', '...SSssssyyyss....', '....SSssssssss....', '....pSsSmsSsps....', '....p.pSnpS.ps....', '......p..p..p.....'],
   },
+  nell: {
+    wide: 8, skin: '#c88460', sleeve: '#e8e0d0', coat: '#e8e0d0', legs: '#2c5c8c', boots: '#5a3418', blade: 17, stripes: '#c83848', belt: '#8a5a28', satchel: '#8a5a28', pitch: 300, neck: 6,
+    inks: { h: '#181428', H: '#3c3460', k: '#284838', K: '#3c6850', y: '#f0c850', p: '#f8f4e8', f: '#a05c40' },
+    head: [
+      '......kkk......', '....kkKKKkk....', '..kkKKKKKKKkk..', '.kKKKKKKKKKKKk.', 'kkKKKpppKKKKkkk', 'yykkkpppkkkkkyy', '..hhhhhhhhh....', '..hHhhssssyy...',
+      '..hhhsswesw....', '..hHhsssssSS...', '..hhhsfsfsSS...', '..hhhSsssmm....', '...hhSsssnn....', '.....SSsS......'],
+  },
+  hester: {
+    wide: 9, skin: '#e0b090', sleeve: '#788c50', coat: '#788c50', legs: '#605040', boots: '#2c6c3c', blade: 24, apron: '#d8c8a0', pitch: 215, neck: 6,
+    inks: { s: '#e0b090', y: '#e0b850', Y: '#a87828', r: '#c83848', w: '#f8f8ff', W: '#a8a8c8', g: '#d8d8e8', l: '#58a048' },
+    head: [
+      '...............', '.....yyyy..l...', '....yyyyyyrr...', '...YyyyyyyYrl..', '...rrrrrrrrr...', 'yyyyyyyyyyyyyyy', '.YYYggggYYYYYY.', '.gg.gWgssss....',
+      'gWggggsweswe...', 'ggg.ggsssssS...', '.g..gSsssssS...', '....gSssSmm....', '.....SSssnn....', '.....SSsS......'],
+  },
   marrow: {
     wide: 8, skin: '#d8d4b0', sleeve: '#28504c', coat: '#28504c', legs: '#d8d4b0', boots: '#281c20', blade: 21, curve: 3, tails: 15, ragged: true, ribs: true, bones: true, pitch: 110, neck: 7,
     inks: { k: '#142020', K: '#28383c', c: '#88b890', w: '#e8e4c8', o: '#0c1414' },
@@ -103,7 +117,7 @@ const LOOKS = {
 };
 
 /** The voice pitch for a pirate. */
-export const pitchOf = (id) => LOOKS[id].pitch;
+export const pitchOf = (id) => LOOKS[id]?.pitch ?? 75;
 
 const packed = new Map();
 /** Turn a #rrggbb colour into one 32-bit pixel. */
@@ -292,6 +306,14 @@ function body(p, L, q, o) {
     p.shape('#0c1818', [nx - 1, ny + 2, nx + half * 0.7, ny + 2, half * 0.7, hy - 1, 0, hy - 1]);
     for (let i = 0; i < 5; i++) for (let x = 0; x < 4; x++) p.dot(nx * (1 - i / 6) + x, ny + 3 + i * 2, tones(L.skin)[x > 2 ? 0 : 1]);
   }
+  if (L.stripes) for (let i = 0; i < 4; i++) for (let x = -3; x < 4; x++) p.dot(nx * (1 - i / 5) + x, ny + 3 + i * 3, x * p.lit < -1 ? tones(L.stripes)[0] : L.stripes);
+  if (L.satchel) {
+    p.limb(nx + half * 0.5, ny + 1, -half * 0.7, hy, 1, 1, L.satchel);
+    p.shape(L.satchel, [-half - 3, hy - 1, -half + 3, hy - 1, -half + 3, hy + 5, -half - 3, hy + 5]);
+    p.dot(-half, hy + 2, '#f0c850');
+    p.dot(-half - 1, hy - 2, '#f8f4e8');
+    p.dot(-half, hy - 3, '#f8f4e8');
+  }
   if (L.buttons) for (let i = 0; i < 4; i++) p.dot(nx * (1 - i / 5) + half * 0.45, ny + 4 + i * 3, L.buttons);
   if (L.cravat) for (const [x, y] of [[0, 1], [1, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 4], [1, 4]]) p.dot(nx + x, ny + y, y > 3 ? '#a8a8c8' : '#f8f8ff');
   if (!L.apron) for (let x = -Math.floor(half * 0.9); x <= half * 0.9; x++) { p.dot(x, hy, L.sash ?? L.belt ?? '#402418'); if (L.sash) p.dot(x, hy + 1, tones(L.sash)[0]); }
@@ -309,10 +331,89 @@ function body(p, L, q, o) {
   return hand;
 }
 
+/** Draw the training machine: a boiler on wheels with a bucket for a head, run by a parrot. */
+function machine(p, q, o) {
+  const [brass, iron, wood] = ['#c88838', '#707890', '#7a4a28'];
+  const top = Math.sin(q.lean * RAD) * 10;
+  const broken = o.name === 'yield';
+
+  const [tx, ty, tr] = [-25, -15, 10];
+  p.limb(tx, ty, -8, -14, 2, 2, iron, 1);
+  for (let a = 0; a < 360; a += 5) p.dot(tx + Math.cos(a * RAD) * tr, ty + Math.sin(a * RAD) * tr, a % 45 < 10 ? '#4a2c18' : '#b07840');
+  for (let i = 0; i < 3; i++) for (let d = 2; d < tr; d++) { const a = o.t * (broken ? 0 : 5) + i * 2.1; if (d > 7) p.dot(tx + Math.cos(a) * d, ty + Math.sin(a) * d, '#5a3a20'); }
+  const hop = broken ? 2 : Math.floor(o.t * 12) % 2;
+  p.limb(tx - 3, ty + 1 - hop, tx + 1, ty - 1 - hop, 4, 5, '#38a048');
+  p.limb(tx - 4, ty + 2 - hop, tx - 7, ty + 4 - hop, 2, 1, '#2858b8');
+  p.limb(tx + 2, ty - 4 - hop, tx + 2, ty - 4 - hop, 4.4, 4.4, '#d03830');
+  p.dot(tx + 3, ty - 5 - hop, '#ffffff'); p.dot(tx + 5, ty - 4 - hop, '#f0c850'); p.dot(tx + 5, ty - 3 - hop, '#a87828');
+  for (const s of [0, 1]) p.dot(tx - 1 + s * 2 + (hop ? 1 - s : s), ty + 5, '#f0c850');
+
+  p.limb(-7, -36, -9 + top * 0.5, -50, 4, 4, iron, 1);
+  p.limb(-11 + top * 0.5, -50, -7 + top * 0.5, -50, 2, 2, iron);
+  for (let i = 0; i < (broken ? 6 : 3); i++) {
+    const k = (o.t * 0.7 + i / (broken ? 6 : 3)) % 1;
+    const r = 1 + k * 4;
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r && (Math.round(x) + Math.round(y)) % 2 === 0) p.dot(-9 - k * 9 + x, -54 - k * 18 + y, k < 0.5 ? '#d8d8e0' : '#9898a8');
+  }
+
+  const panElbow = reach(-4 + top * 0.6, -33, q.o1 - 20, 9);
+  const pan = reach(...panElbow, q.o2 - 30, 9);
+  p.limb(-4 + top * 0.6, -33, ...panElbow, 3, 2.4, brass, 1);
+  p.limb(...panElbow, ...pan, 2.4, 2, brass, 1);
+  p.limb(...pan, ...reach(...pan, q.o2 - 30, 5), 1.6, 1.6, '#4a2c18');
+  const face = reach(...pan, q.o2 - 30, 10);
+  p.limb(...face, ...face, 10, 10, '#484858');
+  p.limb(...face, ...face, 6, 6, '#383844');
+
+  p.shape(wood, [-19, -14, 19, -14, 20, -10, -20, -10]);
+  for (const x of [-12, 12]) {
+    for (let y = -7; y <= 7; y++) for (let i = -7; i <= 7; i++) { const d = Math.hypot(i, y); if (d <= 7 && d > 4.6) p.dot(x + i, -5 + y, d > 6 ? '#484858' : '#8a5428'); }
+    for (let i = 0; i < 4; i++) for (let d = -5; d <= 5; d++) { const a = o.roll + i * 0.785; p.dot(x + Math.cos(a) * d, -5 + Math.sin(a) * d, '#b07840'); }
+    p.limb(x, -5, x, -5, 3, 3, brass);
+  }
+  p.limb(0, -19, top, -34, 23, 20, '#b05c30');
+  for (const k of [0.05, 0.5, 0.95]) for (let x = -11; x <= 11; x++) p.dot(top * k + x * (1 - k * 0.1), -17 - k * 20 + (1 - (x / 11) ** 2) * 2, x % 4 ? '#585868' : '#d8d8e0');
+  p.limb(-3 + top * 0.4, -24, -3 + top * 0.4, -24, 7, 7, '#e8e0c0');
+  const needle = broken ? 2.4 : Math.sin(o.t * 7) * 0.8 - 1.2;
+  for (let d = 0; d < 3; d++) p.dot(-3 + top * 0.4 + Math.cos(needle) * d, -24 + Math.sin(needle) * d, '#b02020');
+  p.shape('#201818', [3, -22, 9, -22, 9, -20, 3, -20]);
+  if (o.talk) p.shape('#f8f4e8', [4, -21, 9, -21, 9, -16, 4, -16]);
+
+  const out = o.name === 'lunge' ? 23 : o.name === 'hit' ? 3 : 6;
+  for (let i = 0; i < out; i++) { p.dot(10 + i, -29 + (i % 4 < 2 ? i % 2 : 2 - (i % 2)), '#a8b0c8'); p.dot(10 + i, -27 - (i % 4 < 2 ? i % 2 : 2 - (i % 2)), '#606880'); }
+  p.limb(12 + out, -28, 14 + out, -28.5, 7, 7.5, '#c82828');
+  p.limb(12 + out, -31, 14 + out, -31, 2.6, 2.6, '#e85040');
+  p.limb(9 + out, -28, 9 + out, -28, 4, 4, '#f0e8d8');
+
+  const [hx, hy] = broken ? [top + 15, -34] : [top * 1.5 + 1, -45 + o.breath];
+  const coil = broken ? 11 : 7;
+  for (let i = 0; i <= coil * 2; i++) { const k = i / (coil * 2); p.dot(top + (hx - 1 - top) * k + [0, 2, 0, -2][i % 4], -37 + (hy + 1 + 37) * k - (broken ? Math.sin(k * 3.1) * 12 : 0), i % 2 ? '#d8d8e0' : '#707890'); }
+  p.shape(iron, [hx - 6, hy, hx + 6, hy, hx + 7, hy - 12, hx - 7, hy - 12]);
+  for (let x = -6; x <= 6; x++) { p.dot(hx + x, hy - 10, '#484c60'); if (x > -2) p.dot(hx + x, hy - 3, o.talk ? '#100c14' : '#383c50'); }
+  if (o.talk) { for (let x = -1; x <= 6; x++) { p.dot(hx + x, hy - 2, '#100c14'); p.dot(hx + x, hy - 1, '#100c14'); } p.shape(iron, [hx - 1, hy, hx + 7, hy, hx + 7, hy + 2, hx - 1, hy + 2]); }
+  for (const x of [0, 5]) {
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) p.dot(hx + x + i - 1, hy - 8 + j, broken ? '#403838' : o.shut ? '#a87828' : '#ffe878');
+    if (broken) { p.dot(hx + x, hy - 7, '#e8e0c0'); p.dot(hx + x - 1, hy - 8, '#e8e0c0'); p.dot(hx + x + 1, hy - 6, '#e8e0c0'); p.dot(hx + x + 1, hy - 8, '#e8e0c0'); p.dot(hx + x - 1, hy - 6, '#e8e0c0'); } else p.dot(hx + x + 1, hy - 7, '#802010');
+  }
+  for (const [x, y] of [[-1, -10], [0, -9], [1, -9], [4, -9], [5, -9], [6, -10]]) p.dot(hx + x, hy + y, '#201820');
+  p.shape('#282430', [hx - 11, hy - 15, hx - 8, hy - 12, hx + 9, hy - 12, hx + 12, hy - 15, hx + 5, hy - 15, hx + 3, hy - 19, hx - 3, hy - 19, hx - 5, hy - 15]);
+  for (let x = -10; x <= 11; x++) p.dot(hx + x, hy - 13 - (Math.abs(x) > 8 ? 1 : 0), '#d8b048');
+  for (const [x, y] of [[0, -17], [1, -17], [0, -16], [1, -16], [-1, -15], [2, -15]]) p.dot(hx + x, hy + y, '#e8e0d0');
+
+  const elbow = reach(8 + top * 0.8, -33, q.s1, 8);
+  const hand = reach(...elbow, q.s2, 8);
+  p.limb(8 + top * 0.8, -33, ...elbow, 3.6, 3, brass);
+  if (o.armed) weapon(p, { blade: 19, broad: true }, ...hand, q.sw);
+  p.limb(...elbow, ...hand, 3, 2.4, brass);
+  for (const j of [[8 + top * 0.8, -33], elbow, hand]) p.limb(...j, ...j, 3.4, 3.4, iron);
+}
+
 /** Render one pirate onto the shared sheet. */
 function render(id, pose, o, lit) {
   const s = sheet();
-  body(new Plot(s.px, lit), LOOKS[id], pose, o);
+  const plot = new Plot(s.px, lit);
+  if (LOOKS[id]) body(plot, LOOKS[id], pose, o);
+  else machine(plot, pose, o);
   s.ctx.putImageData(s.img, 0, 0);
   return s.node;
 }
@@ -357,7 +458,7 @@ export class Fighter {
     const flip = this.side === 1;
     const beat = Math.floor(this.t * 6) / 6;
     const o = {
-      t: beat, armed: this.armed,
+      t: LOOKS[this.id] ? beat : Math.floor(this.t * 12) / 12, armed: this.armed, name: this.name, roll: this.x / 7,
       breath: Math.sin(beat * 2.6) > 0.3 ? 1 : 0,
       sway: Math.round(Math.sin(beat * 2)),
       talk: this.talk > 0 && Math.floor(this.t * 9) % 3 > 0,
@@ -365,7 +466,8 @@ export class Fighter {
     };
     const x = Math.round(this.x + this.pose.dx * (flip ? -1 : 1));
     ctx.fillStyle = 'rgba(0,0,12,.5)';
-    for (const [w, j] of [[11, -1], [15, 0], [15, 1], [11, 2]]) ctx.fillRect(x - w, y + j, w * 2, 1);
+    const wide = LOOKS[this.id] ? 0 : 7;
+    for (const [w, j] of [[11 + wide, -1], [15 + wide, 0], [15 + wide, 1], [11 + wide, 2]]) ctx.fillRect(x - w, y + j, w * 2, 1);
     const art = render(this.id, this.pose, o, flip ? -light : light);
     ctx.save();
     ctx.translate(x, y - OY);

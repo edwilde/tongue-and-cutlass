@@ -1,13 +1,13 @@
 # Tongue and Cutlass
 
 A pirate fighting game for the browser where the insults do the damage. Pick one
-of ten pirates, trade insults and comebacks, and drive your rival back three steps.
+of twelve pirates, trade insults and comebacks, and drive your rival back three steps.
 
-![A fight in progress: the player picks a pirate, throws an insult, and the two fighters trade blows as each comeback lands or misses](docs/walkthrough.gif)
+![A practice bout: a trainee pirate trades insults with a bucket-headed training machine, and each comeback that lands or misses moves the fighters along the room](docs/walkthrough.gif)
 
 It is an original game in the insult-swordfighting tradition of 1990s point-and-click
 adventures, with the structure of an arcade fighter. The pirates, places, art, music and
-all 320 lines were made for it.
+all 416 insults and comebacks were made for it.
 
 ## Play
 
@@ -25,6 +25,8 @@ straight from disk does not work, because browsers block JavaScript modules ther
 - One pirate throws an insult. The other has a few seconds to pick the comeback that fits.
 - The right comeback drives the attacker back a step and wins the next insult. A wrong or
   late one drives the defender back.
+- The last reply on the list is a playground one, such as "I am rubber, you are glue", and it
+  fits any insult. The first time in a fight it holds your ground. After that it costs a step.
 - Where the pirates stand is the score. Three steps back from the middle loses the fight, and
   every exchange won takes a step back again.
 - There are 16 subjects, such as ships, singing and courage. Each pirate has their own insult
@@ -36,9 +38,9 @@ straight from disk does not work, because browsers block JavaScript modules ther
 
 | Mode | What it is |
 |---|---|
-| Arcade | Nine rivals in a row, with the hardest last |
+| Arcade | Eleven rivals in a row, with the hardest last |
 | Two players | Take turns on one device |
-| Practice | Nobody can be driven off, and misses show the right comeback |
+| Practice | Endless bouts against the Bickering Engine, a parrot-powered training machine that borrows everybody's insults and shows the comeback you missed |
 
 | Control | Keys |
 |---|---|

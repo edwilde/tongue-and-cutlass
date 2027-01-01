@@ -29,6 +29,7 @@ p { line-height: 1.3; }
 
 /* Fight */
 #speech { position: absolute; bottom: 50%; width: 48%; translate: -50% 0; font-size: 2.4em; line-height: 1.1; text-align: center; font-weight: 600; text-wrap: balance; text-shadow: var(--outline); }
+#speech.high { bottom: 71.5%; }
 #banner { position: absolute; inset: 14% 0 auto; text-align: center; font-size: 5em; font-weight: 700; line-height: 1; color: #fff; text-shadow: var(--outline); }
 #banner small { display: block; font-size: .5em; font-weight: 600; color: var(--gold); margin-top: .4em; text-shadow: var(--outline); }
 
@@ -42,8 +43,9 @@ p { line-height: 1.3; }
 #panel .time.low i { background: var(--red); }
 #choices { display: grid; flex: 1; grid-auto-rows: 1fr; min-height: 0; }
 #choices.six { grid-template-columns: 1fr 1fr; column-gap: 2em; }
-.choice { font-size: 1.85em; line-height: 1.05; display: flex; gap: .7em; align-items: center; padding: 0 .5em; color: var(--dim); }
+.choice { font-size: 1.8em; line-height: 1.05; display: flex; gap: .7em; align-items: center; padding: 0 .5em; color: var(--dim); }
 #choices.six .choice { font-size: 1.5em; }
+.choice small { font-size: .75em; margin-left: auto; color: var(--dim); white-space: nowrap; }
 .choice kbd { font: inherit; flex: none; width: .8em; }
 @media (hover: hover) { .choice:hover { color: var(--gold); } }
 .choice:focus-visible { color: var(--gold); outline: none; background: var(--plank); }
@@ -64,7 +66,7 @@ p { line-height: 1.3; }
 #screen h1 { position: absolute; text-align: center; font-size: 6.4em; font-weight: 700; line-height: .9; color: #f8b838; inset: .3em 0 auto; text-shadow: 0 .05em 0 #a83418, 0 .09em 0 #501010, .05em .1em 0 #000, -.05em .1em 0 #000, 0 -.04em 0 #000, .04em 0 0 #000, -.04em 0 0 #000; pointer-events: none; }
 
 .pick { display: grid; grid-template-columns: 1fr 27em; gap: 3em; flex: 1; min-height: 0; }
-.grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1em; align-content: start; }
+.grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1em; align-content: start; }
 .card { display: grid; gap: .5em; }
 .card canvas, .thumb canvas { width: 100%; display: block; image-rendering: pixelated; border: .2em solid transparent; }
 .card canvas { background: linear-gradient(#060a3c 78%, #141c60 78%); }
@@ -111,6 +113,7 @@ legend { float: left; font-size: var(--small); color: var(--dim); }
   #game { width: 100vw; height: 100dvh; aspect-ratio: auto; font-size: 1.9vw; overflow-y: auto; }
   #arena { font-size: 1vw; }
   #speech { font-size: 3.5em; width: 66%; }
+  #speech.high { bottom: 60%; }
   #screen h1 { font-size: 4.6em; }
   #panel { inset: 39.58vw 0 0; height: auto; padding: 1.4em 2em 2em; gap: 1em; }
   #panel header { flex-wrap: wrap; gap: .8em; }

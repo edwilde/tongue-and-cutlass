@@ -1,22 +1,24 @@
-import { PIRATES, pirate } from './data/pirates.js';
+import { ROOM_TUNES } from './data/tunes.js';
+import { PIRATES, TRAINER, pirate } from './data/pirates.js';
 import { LINES, SUBJECTS } from './data/lines.js';
-import { LEVELS, Match, ladder, shuffle } from './engine.js';
+import { LEVELS, Match, STEPS, ladder, shuffle } from './engine.js';
 import { Fighter, pitchOf, portrait } from './art/fighter.js';
-import { SCENES, drawScene } from './art/scenes.js';
+import { ROOM, SCENES, drawScene } from './art/scenes.js';
 import { Pen, canvas } from './art/px.js';
 import { fx, mumble, playTune, setSound, unlock } from './audio.js';
 import { logInsult, persist, save } from './store.js';
 
 const $ = (id) => document.getElementById(id);
-const [view, hud, speech, banner, panel, screen, pause] = ['view', 'hud', 'speech', 'banner', 'panel', 'screen', 'pause'].map($);
+const [view, speech, banner, panel, screen, pause, pauseButton] = ['view', 'speech', 'banner', 'panel', 'screen', 'pause', 'pause-button'].map($);
 const ctx = view.getContext('2d');
-const FLOOR = 186;
+const REACH = 30;
+const STRIDE = 37;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** Thrown to unwind a fight when the player quits. */
 class Quit extends Error {}
 
-const world = { t: 0, scene: 'harbour', fighters: [], sparks: [], shake: 0, match: null, timers: [], choice: null, paused: false, skip: null, fighting: false };
+const world = { t: 0, scene: 'harbour', fighters: [], sparks: [], sword: null, match: null, timers: [], choice: null, paused: false, skip: null, fighting: false };
 
 /** Build an element from a tag, properties and children. */
 function el(tag, props = {}, ...kids) {
@@ -34,6 +36,7 @@ function button(label, action, className = 'btn') {
 /** Show a screen over the stage and focus its first main control. */
 function show(node, focus = '.main, button') {
   screen.replaceChildren(...(node ? [node] : []));
+  if (node) panel.hidden = true;
   $('game').scrollTop = 0;
   node?.querySelector(focus)?.focus({ preventScroll: true });
 }
@@ -47,11 +50,15 @@ function wait(seconds, skippable = false) {
   });
 }
 
-/** Set which stage and pirates are on view. */
+/** Where a pirate stands when side 0 is `lead` steps ahead. */
+const spot = (side, lead) => ROOM.w / 2 + lead * STRIDE + (side ? REACH : -REACH);
+
+/** Set which stage and pirates are on view, squared up in the middle. */
 function cast(scene, a, b) {
   world.scene = scene;
-  world.fighters = [new Fighter(a, 0), new Fighter(b, 1)];
+  world.fighters = [new Fighter(a, 0, spot(0, 0)), new Fighter(b, 1, spot(1, 0))];
   world.sparks = [];
+  world.sword = null;
 }
 
 /** Hide everything that belongs to a fight. */
@@ -59,9 +66,10 @@ function clearFight() {
   const timers = world.timers;
   const choice = world.choice;
   Object.assign(world, { timers: [], choice: null, match: null, fighting: false, skip: null });
+  pauseButton.hidden = true;
   for (const t of timers) t.reject(new Quit());
   choice?.reject(new Quit());
-  for (const n of [hud, speech, banner, panel]) n.hidden = true;
+  for (const n of [speech, banner, panel]) n.hidden = true;
 }
 
 // ---- Frame loop ----
@@ -79,50 +87,58 @@ function frame(now) {
 /** Advance game time, timers, clocks and animation. */
 function update(dt) {
   world.t += dt;
-  world.shake = Math.max(0, world.shake - dt * 14);
   for (const f of world.fighters) f.update(dt);
-  for (const s of world.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * dt; s.life -= dt; }
+  for (const s of world.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 200 * dt; s.life -= dt; }
   world.sparks = world.sparks.filter((s) => s.life > 0);
+  if (world.sword) fall(world.sword, dt);
   const due = world.timers.filter((t) => t.at <= world.t);
   world.timers = world.timers.filter((t) => t.at > world.t);
   for (const t of due) t.resolve();
   if (world.choice) tickChoice(dt);
 }
 
-/** Paint the stage, pirates and sparks. */
-function draw() {
-  const k = calm.matches ? 0 : world.shake;
-  const mid = world.fighters.length ? (world.fighters[0].pose.dx - world.fighters[1].pose.dx) / 2 : 0;
-  ctx.save();
-  ctx.translate(Math.round((Math.random() - 0.5) * k), Math.round((Math.random() - 0.5) * k));
-  const s = drawScene(ctx, world.scene, world.t, -mid * 0.3);
-  const order = world.fighters[0]?.name === 'lunge' ? [1, 0] : [0, 1];
-  for (const i of order) world.fighters[i]?.draw(ctx, i ? 308 : 172, FLOOR, s.light);
-  const p = new Pen(ctx);
-  for (const q of world.sparks) p.rect(q.color, q.x, q.y, q.size, q.size).glow(q.color, q.x, q.y, 6, 0.4);
-  ctx.restore();
+/** Let a dropped sword tumble until it lands. */
+function fall(s, dt) {
+  if (s.y >= ROOM.floor + 3) return;
+  Object.assign(s, { x: Math.max(14, Math.min(ROOM.w - 14, s.x + s.vx * dt)), y: s.y + s.vy * dt, vy: s.vy + 240 * dt, a: s.a + dt * 14 });
+  if (s.y < ROOM.floor + 3) return;
+  Object.assign(s, { y: ROOM.floor + 3, a: 1.5 });
+  fx('clash');
 }
 
-/** Throw sparks from a point. */
-function burst(x, y, colors, n) {
-  for (let i = 0; i < n; i++) {
+/** Paint the stage, pirates, sparks and any dropped sword. */
+function draw() {
+  const { light } = drawScene(ctx, world.scene, world.t, calm.matches);
+  for (const f of world.fighters) f.draw(ctx, ROOM.floor, light);
+  const p = new Pen(ctx);
+  for (const q of world.sparks) p.rect(q.color, q.x, q.y, 1, 1);
+  if (world.sword) {
+    const { x, y, a } = world.sword;
+    for (let i = -10; i <= 10; i++) p.rect(i < -7 ? '#6a4020' : i === -7 ? '#e8b840' : i % 4 ? '#e8f0f8' : '#a8b8d8', x + Math.sin(a) * i, y + Math.cos(a) * i, 1, 1);
+  }
+}
+
+/** Throw a few sparks from crossed blades. */
+function burst(x, y) {
+  for (let i = 0; i < 7; i++) {
     const a = Math.random() * Math.PI * 2;
-    const v = 40 + Math.random() * 150;
-    world.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 50, life: 0.25 + Math.random() * 0.4, size: 1 + (i % 3), color: colors[i % colors.length] });
+    const v = 20 + Math.random() * 50;
+    world.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: 0.12 + Math.random() * 0.2, color: ['#ffffff', '#fff0a0', '#f0a028'][i % 3] });
   }
 }
 
 // ---- Choices ----
 
 /** Ask for one of several lines. Resolves to an index, or null when time runs out. */
-function choose({ title, options, seconds, effect = null, special = null }) {
+function choose({ title, options, seconds, effect = null, special = null, stock = null }) {
   return new Promise((resolve, reject) => {
     const c = { options, seconds, left: seconds, effect, resolve, reject, special: false, shuffled: false, beat: 0 };
     c.buttons = options.map((text, i) => {
-      const words = effect === 'ink' ? text.split(' ').map((w, n) => ((n * 7 + i * 3 + w.length) % 5 < 2 ? el('span', { className: 'ink' }, w) : w)) : [text];
+      const last = stock && i === options.length - 1;
+      const words = effect === 'ink' && !last ? text.split(' ').map((w, n) => ((n * 7 + i * 3 + w.length) % 5 < 2 ? el('span', { className: 'ink' }, w) : w)) : [text];
       const line = el('span');
       words.forEach((w, n) => line.append(n ? ' ' : '', w));
-      return el('button', { type: 'button', className: 'choice', onclick: () => settle(i) }, el('kbd', {}, String(i + 1)), line);
+      return el('button', { type: 'button', className: 'choice', onclick: () => settle(i) }, el('kbd', {}, String(i + 1)), line, ...(last ? [el('small', {}, stock.free ? 'holds your ground, once' : 'costs a step')] : []));
     });
     c.fill = el('i');
     c.time = el('div', { className: 'time' }, c.fill);
@@ -132,7 +148,7 @@ function choose({ title, options, seconds, effect = null, special = null }) {
       fx(c.special ? 'special' : 'move');
     } }, `S: ${special.name}`);
     c.toggle = toggle;
-    c.list = el('div', { id: 'choices', className: options.length > 4 ? 'six' : '' }, ...c.buttons);
+    c.list = el('div', { id: 'choices', className: options.length > 5 ? 'six' : '' }, ...c.buttons);
     panel.replaceChildren(el('header', {}, el('span', {}, title), toggle, c.time), c.list);
     panel.hidden = false;
     world.choice = c;
@@ -173,53 +189,21 @@ function tickChoice(dt) {
     held?.focus({ preventScroll: true });
     fx('special');
   }
-  const over = world.match?.tick(dt);
-  showClock();
-  if (over || c.left <= 0) settle(null);
+  if (c.left <= 0) settle(null);
 }
 
 // ---- Fight display ----
-
-/** Build the health bars for a match. */
-function buildHud(m) {
-  const sides = m.sides.map((s, i) => el('div', { className: `side ${i ? 'right' : 'left'}` },
-    el('div', { className: 'bar' }, el('i', { className: 'lag' }), el('i')),
-    el('div', { className: 'name' }, pirate(s.id).name, ...(m.practice ? [] : [el('span', { className: 'pip' }), el('span', { className: 'pip' })])),
-    el('div', { className: 'flair' }, el('i'))));
-  hud.replaceChildren(sides[0], el('div', { id: 'clock' }), sides[1]);
-  hud.hidden = false;
-  showHud();
-}
-
-/** Update health, flair and round wins. */
-function showHud() {
-  const m = world.match;
-  m.sides.forEach((s, i) => {
-    const side = hud.children[i * 2];
-    for (const bar of side.querySelectorAll('.bar i')) bar.style.transform = `scaleX(${s.hp / s.maxHp})`;
-    const flair = side.querySelector('.flair');
-    flair.firstChild.style.transform = `scaleX(${s.meter / 100})`;
-    flair.classList.toggle('full', s.meter >= 100);
-    side.querySelectorAll('.pip').forEach((p, n) => p.classList.toggle('won', n < s.wins));
-  });
-  showClock();
-}
-
-/** Update the round clock. */
-function showClock() {
-  const c = $('clock');
-  if (c && world.match) c.textContent = world.match.practice ? '' : Math.ceil(world.match.clock);
-}
 
 /** Have one side say a line. Click or press a key to move on. */
 async function say(side, text, act = 'talk') {
   const f = world.fighters[side];
   const seconds = 1 + text.length * 0.034;
-  f.act(act, seconds);
+  f.act(act, act === 'talk' ? seconds : Infinity);
   f.talk = seconds * 0.75;
   speech.textContent = text;
-  speech.className = side ? 'right' : 'left';
+  speech.style.setProperty('--at', `${(f.goal / ROOM.w) * 100}%`);
   speech.style.color = pirate(f.id).color;
+  speech.classList.toggle('high', f.id === TRAINER.id);
   speech.hidden = false;
   mumble(pitchOf(f.id), text);
   await wait(seconds, true);
@@ -229,76 +213,110 @@ async function say(side, text, act = 'talk') {
 }
 
 /** Flash a large message. */
-async function announce(text, sub = '', seconds = 1.3) {
+async function announce(text, sub = '', seconds = 1.3, skippable = false) {
   banner.replaceChildren(text, ...(sub ? [el('small', {}, sub)] : []));
   banner.hidden = false;
-  await wait(seconds);
+  await wait(seconds, skippable);
   banner.hidden = true;
+  world.skip = null;
 }
 
-/** Show the blow that settles an exchange. */
+/** Cross swords, the winner driving the loser back to where the rules now put them. */
 async function strike(r) {
+  const m = world.match;
   const w = world.fighters[r.winner];
   const l = world.fighters[1 - r.winner];
-  const mid = 240 + (r.winner ? -1 : 1) * 24;
-  if (r.correct) {
-    l.act('lunge', 0.34);
-    w.act('parry', 0.4);
-    await wait(0.2);
+  const clashes = r.steps ? 3 + r.steps : 2;
+  const from = [w.goal, l.goal];
+  const to = [spot(r.winner, m.lead), spot(1 - r.winner, m.lead)];
+  for (let i = 1; i <= clashes; i++) {
+    const k = i / clashes;
+    w.act(i % 2 ? 'high' : 'low');
+    l.act(i % 2 ? 'high' : i % 4 ? 'low' : 'guard');
+    w.go(from[0] + (to[0] - from[0]) * k, 0.22);
+    l.go(from[1] + (to[1] - from[1]) * k, 0.22);
+    await wait(0.13);
     fx('clash');
-    burst(240, 116, ['#ffffff', '#ffe9a0', '#a8e0ff'], 16);
-    await wait(0.2);
+    burst((w.x + l.x) / 2, ROOM.floor - (i % 2 ? 42 : 30));
+    await wait(0.12);
   }
-  w.act('lunge', 0.45);
-  await wait(0.13);
-  l.act(world.match.sides[1 - r.winner].hp === 0 && !world.match.practice ? 'ko' : 'hit', world.match.winner === null ? 0.5 : Infinity);
-  l.flash = 0.16;
-  world.shake = 5 + r.damage / 5;
+  if (!r.steps) {
+    for (const f of [w, l]) f.act('guard', 0.4);
+    await wait(0.4);
+    return;
+  }
+  w.act('lunge', 0.4);
+  await wait(0.1);
+  if (m.champion !== null) {
+    l.act('yield');
+    l.armed = false;
+    world.sword = { x: l.x, y: ROOM.floor - 40, vx: r.winner ? -38 : 38, vy: -120, a: 0 };
+    fx('ko');
+    await wait(1.1);
+    return;
+  }
+  l.act('hit', 0.45);
   fx('hit');
-  burst(mid, 112, ['#ffd166', '#ff7a6b', '#ffffff'], 22);
-  showHud();
-  await wait(0.5);
-  if (r.combo > 1 && world.match.winner === null) await announce(`${r.combo} in a row`, `${pirate(w.id).name} is on a roll`, 0.9);
+  await wait(0.55);
 }
 
 // ---- Match flow ----
 
-/** Play a full match and return the winning side. `humans` says which sides people control. */
-async function fight({ a, b, scene, humans, level, rung = 0, practice = false }) {
-  const m = new Match(a, b, { level, practice });
+/** Play a full fight and return the winning side. `humans` says which sides people control. */
+async function fight({ a, b, scene, note, humans, level, rung = 0, practice = false }) {
+  const m = new Match(a, b, { level });
   cast(scene, a, b);
   show(null);
   world.match = m;
   world.fighting = true;
-  playTune(SCENES.findIndex((s) => s.id === scene) + 1, rung === 8);
-  buildHud(m);
+  pauseButton.hidden = false;
+  playTune(rung === PIRATES.length - 2 ? 'storm' : ROOM_TUNES[scene]);
   panel.replaceChildren();
   panel.hidden = false;
-  while (m.champion === null) {
-    for (const f of world.fighters) f.act('idle');
-    showHud();
-    await announce(practice ? 'Practice' : `Round ${m.round}`, `${pirate(m.sides[m.attacker].id).name} starts`);
-    while (m.winner === null) await exchange(m, humans, rung);
-    await endRound(m);
-    if (m.champion === null) m.startRound();
+  world.fighters.forEach((f, i) => {
+    f.x = i ? ROOM.w + 24 : -24;
+    f.go(spot(i, 0), 1.9);
+    f.act('walk', 1.9);
+  });
+  await announce(note, `${pirate(a).name} against ${pirate(b).name}`, 2.3, true);
+  for (const f of world.fighters) { f.x = f.goal; f.act('idle'); }
+  for (;;) {
+    while (m.champion === null) await exchange(m, humans, rung);
+    if (!practice) break;
+    await resetMachine(m);
   }
-  world.fighters[m.champion].act('win');
+  const won = m.champion;
   fx('win');
-  await wait(1.6);
-  hud.hidden = panel.hidden = true;
+  await say(won, pirate(m.sides[won].id).win, 'win');
+  await say(1 - won, pirate(m.sides[1 - won].id).lose, 'yield');
   world.fighting = false;
-  return m.champion;
+  pauseButton.hidden = true;
+  return won;
 }
 
-/** Show who won a round. */
-async function endRound(m) {
-  showHud();
+/** End a practice bout: the machine breaks down or gloats, then both square up again. */
+async function resetMachine(m) {
+  const won = m.champion;
+  const engine = world.fighters[1];
+  const lines = won === 0 ? TRAINER.breakdowns : TRAINER.gloats;
   panel.replaceChildren();
-  if (m.winner === 'draw') return announce('Draw', 'Neither pirate gives an inch', 1.8);
-  const out = m.sides[1 - m.winner].hp === 0;
-  fx(out ? 'ko' : 'tick');
-  const flawless = m.sides[m.winner].hp === m.sides[m.winner].maxHp;
-  return announce(out ? 'Knockout' : 'Time', flawless ? 'Not a scratch' : `${pirate(m.sides[m.winner].id).name} takes the round`, 2);
+  fx(won === 0 ? 'win' : 'tick');
+  await say(1, shuffle(lines, Math.random)[0], won === 0 ? 'yield' : 'win');
+  if (won === 0) {
+    for (let i = 0; i < 3; i++) { fx('hit'); engine.x += i % 2 ? 3 : -3; await wait(0.25); }
+    fx('special');
+  }
+  world.sword = null;
+  m.restart();
+  world.fighters.forEach((f, i) => { f.armed = true; f.act('walk', 1.1); f.go(spot(i, 0), 1.1); });
+  await wait(1.2);
+}
+
+/** Add a warning to a prompt when that side is one step from losing. */
+function prompt(m, side, text) {
+  const back = side ? m.lead : -m.lead;
+  if (back === STEPS - 1) return `${text}. One more step back and you lose`;
+  return m.exchange?.effect === 'broadside' && back === STEPS - 2 ? `${text}. Miss this and you lose` : text;
 }
 
 /** Play one insult and its comeback. */
@@ -310,8 +328,7 @@ async function exchange(m, humans, rung) {
   let pick;
   if (humans[from]) {
     world.fighters[from].act('think');
-    pick = await choose({ title: both ? `${p.name}, pick an insult` : 'Pick an insult', options: m.hand.map((h) => h.text), seconds: 15, special: m.canSpecial ? p.special : null });
-    if (m.winner !== null) return;
+    pick = await choose({ title: prompt(m, from, both ? `${p.name}, pick an insult` : 'Pick an insult'), options: m.hand.map((h) => h.text), seconds: 15, special: m.canSpecial ? p.special : null });
     pick.index ??= 0;
   } else {
     waiting(`${p.name} is choosing an insult`);
@@ -322,17 +339,15 @@ async function exchange(m, humans, rung) {
   panel.replaceChildren();
   if (ex.effect) {
     fx('special');
-    world.fighters[from].flash = 0.2;
-    showHud();
     await announce(p.special.name, p.special.text, 1.5);
   }
   await say(from, ex.text);
-  logInsult(p.id, ex.subject);
+  logInsult(ex.author, ex.subject);
   let index;
   world.fighters[to].act('think');
   if (humans[to]) {
     speech.hidden = false;
-    ({ index } = await choose({ title: both ? `${q.name}, pick a comeback` : 'Pick a comeback', options: ex.options.map((o) => o.text), seconds: ex.seconds, effect: ex.effect }));
+    ({ index } = await choose({ title: prompt(m, to, both ? `${q.name}, pick a comeback` : 'Pick a comeback'), options: ex.options.map((o) => o.text), seconds: ex.seconds, effect: ex.effect, stock: ex.options.at(-1) }));
     speech.hidden = true;
   } else {
     waiting(`${q.name} is thinking`);
@@ -340,14 +355,12 @@ async function exchange(m, humans, rung) {
     index = m.aiAnswer(rung);
   }
   panel.replaceChildren();
-  const expired = index === null && m.clock === 0;
-  if (expired) return;
   const r = m.answer(index);
   if (r.reply) await say(to, r.reply.text);
   else await announce('Too slow', `${q.name} had nothing to say`, 1.1);
-  if (r.correct) logInsult(p.id, r.subject, r.reply.text);
+  if (r.correct) logInsult(r.author, r.subject, r.reply.text);
   await strike(r);
-  if (m.practice && !r.correct && humans[to]) await reveal(r);
+  if (q.id !== TRAINER.id && p.id === TRAINER.id && !r.correct) await reveal(r);
 }
 
 /** Say what the computer is doing in the panel. */
@@ -373,37 +386,21 @@ function run(flow) {
   flow().catch((e) => { if (!(e instanceof Quit)) throw e; });
 }
 
-/** Show the two fighters before a match. */
-async function versus(a, b, scene, note) {
-  const [x, y] = [a, b].map((id, i) => { const c = canvas(80, 80); portrait(c, id, { flip: i === 1, bg: i ? '#4a2038' : '#22386a' }); return c; });
-  show(el('div', { className: 'versus' },
-    el('figure', {}, x, el('figcaption', {}, pirate(a).name)),
-    el('div', { className: 'mid' }, el('b', {}, 'vs'), el('span', {}, note), el('span', {}, SCENES.find((s) => s.id === scene).name)),
-    el('figure', {}, y, el('figcaption', {}, pirate(b).name))));
-  fx('special');
-  await wait(2.4, true);
-  world.skip = null;
-}
-
-/** Show the winner's parting words with ways onward. */
-function result(side, actions) {
-  const w = pirate(world.fighters[side].id);
-  const l = pirate(world.fighters[1 - side].id);
-  const quote = (p, text) => { const q = el('blockquote', {}, `${p.name}: ${text}`); q.style.color = p.color; return q; };
-  show(el('div', { className: 'result' }, quote(w, w.win), quote(l, l.lose), el('div', { className: 'row' }, ...actions)));
+/** List actions in the panel, under any closing words. */
+function verbs(actions, ...words) {
+  show(null);
+  panel.replaceChildren(...words, el('div', { className: 'verbs' }, ...actions));
+  panel.hidden = false;
+  panel.querySelector('button').focus({ preventScroll: true });
 }
 
 /** Climb the arcade ladder from a given rung. */
 function arcade(id, level, rivals = ladder(id), rung = 0) {
   run(async () => {
     const foe = rivals[rung];
-    const scene = pirate(foe).home;
-    await versus(id, foe, scene, rung === 8 ? 'Final fight' : `Fight ${rung + 1} of 9`);
-    const won = (await fight({ a: id, b: foe, scene, humans: [true, false], level, rung })) === 0;
-    if (won && rung === 8) return ending(id);
-    result(won ? 0 : 1, won
-      ? [button('Next fight', () => arcade(id, level, rivals, rung + 1), 'btn main'), button('Main menu', title)]
-      : [button('Fight again', () => arcade(id, level, rivals, rung), 'btn main'), button('Main menu', title)]);
+    const won = (await fight({ a: id, b: foe, scene: pirate(foe).home, note: rung === rivals.length - 1 ? 'Final fight' : `Fight ${rung + 1} of ${rivals.length}`, humans: [true, false], level, rung })) === 0;
+    if (won && rung === rivals.length - 1) return ending(id);
+    verbs([won ? button('Next fight', () => arcade(id, level, rivals, rung + 1)) : button('Fight again', () => arcade(id, level, rivals, rung)), button('Main menu', title)]);
   });
 }
 
@@ -413,18 +410,17 @@ function ending(id) {
   persist();
   cast('beach', id, world.fighters[1].id);
   world.fighters[0].act('win');
-  world.fighters[1].act('ko');
-  show(el('div', { className: 'result' }, el('h2', {}, `${pirate(id).name} has the last word`),
-    el('p', { className: 'note' }, `Nine rivals beaten. You have finished the ladder with ${save.cleared.length} of ${PIRATES.length} pirates.`),
-    el('div', { className: 'row' }, button('Pick another pirate', () => select('arcade'), 'btn main'), button('Main menu', title))));
+  world.fighters[1].act('yield');
+  world.fighters[1].armed = false;
+  verbs([button('Pick another pirate', () => select('arcade')), button('Main menu', title)],
+    el('p', {}, `${pirate(id).name} has the last word. Every rival beaten, and the ladder finished with ${save.cleared.length} of ${PIRATES.length} pirates.`));
 }
 
 /** Play a single match, then offer a rematch. */
 function single(a, b, scene, mode, level) {
   run(async () => {
-    await versus(a, b, scene, mode === 'practice' ? 'Practice' : 'Best of three');
-    const side = await fight({ a, b, scene, humans: [true, mode === 'duel'], level, practice: mode === 'practice' });
-    result(side, [button('Rematch', () => single(a, b, scene, mode, level), 'btn main'), button('Change pirates', () => select(mode)), button('Main menu', title)]);
+    await fight({ a, b, scene, note: mode === 'practice' ? 'Practice' : 'Duel', humans: [true, mode === 'duel'], level, practice: mode === 'practice' });
+    verbs([button('Rematch', () => single(a, b, scene, mode, level)), button('Change pirates', () => select(mode)), button('Main menu', title)]);
   });
 }
 
@@ -438,30 +434,31 @@ function title() {
   clearFight();
   const [a, b] = shuffle(PIRATES, Math.random);
   cast(shuffle(SCENES, Math.random)[0].id, a.id, b.id);
-  playTune(0);
+  playTune('title');
   const sound = button(save.sound ? 'Sound: on' : 'Sound: off', () => { setSound(!save.sound); persist(); sound.textContent = save.sound ? 'Sound: on' : 'Sound: off'; });
-  show(el('div', { className: 'title' }, el('h1', {}, 'Tongue and Cutlass'),
-    el('div', { className: 'menu' }, button('Arcade', () => select('arcade'), 'btn main'), button('Two players', () => select('duel')), button('Practice', () => select('practice')),
-      button('Logbook', () => logbook('quill')), button('How to play', howTo), sound)));
+  verbs([button('Arcade', () => select('arcade')), button('Two players', () => select('duel')), button('Practice', () => select('practice')),
+    button('Logbook', () => logbook('quill')), button('How to play', howTo), sound]);
+  screen.replaceChildren(el('h1', {}, 'Tongue and Cutlass'));
 }
 
 /** Choose pirates, one side at a time. */
 function select(mode, first = null) {
   clearFight();
-  const two = mode !== 'arcade';
+  const two = mode === 'duel';
   const bio = el('div', { className: 'bio' });
   /** Describe the pirate under the pointer or focus. */
   const describe = (p) => {
     const stat = (name, n) => [el('dt', {}, name), el('dd', { attrs: { 'aria-label': `${n} of 5` } }, ...[1, 2, 3, 4, 5].map((i) => el('i', { className: i <= n ? 'on' : '' })))];
     bio.replaceChildren(el('h2', {}, p.name), el('p', { className: 'job' }, p.job),
-      el('dl', { className: 'stats' }, ...stat('Health', p.grit), ...stat('Damage', p.bite), ...stat('Thinking time', p.nerve), ...stat('Flair gain', p.flair)),
+      el('dl', { className: 'stats' }, ...stat('Thinking time', p.nerve), ...stat('Flair gain', p.flair)),
       el('p', {}, `${p.special.name}: ${p.special.text.toLowerCase()}.`),
       el('p', { className: 'job' }, `"${LINES[p.id].brains[0]}"`));
   };
   const cards = PIRATES.map((p) => {
-    const c = canvas(80, 100);
-    portrait(c, p.id, { bg: first ? '#4a2038' : '#22386a' });
+    const c = canvas(56, 64);
+    portrait(c, p.id, Boolean(first));
     const card = button(c, () => {
+      if (mode === 'practice') return single(p.id, TRAINER.id, TRAINER.home, mode, save.level);
       if (!two) return arcade(p.id, save.level);
       return first ? stages(mode, first, p.id) : select(mode, p.id);
     }, `card${first === p.id ? ' on' : ''}`);
@@ -474,16 +471,16 @@ function select(mode, first = null) {
     b.setAttribute('aria-pressed', String(save.level === k));
     return b;
   });
-  const heading = !two ? 'Pick your pirate' : mode === 'duel' ? `Player ${first ? 2 : 1}, pick your pirate` : first ? 'Pick your rival' : 'Pick your pirate';
+  const heading = !two ? 'Pick your pirate' : mode === 'duel' ? `Player ${first ? 2 : 1}, pick your pirate` : 'Pick your pirate';
   show(el('div', { className: 'page' }, bar(heading), el('div', { className: 'pick' }, el('div', { className: 'grid' }, ...cards), bio),
     el('fieldset', {}, el('legend', {}, 'Difficulty'), ...levels)), '.card');
 }
 
 /** Choose where to fight. */
 function stages(mode, a, b) {
-  const thumbs = SCENES.map((s) => {
-    const c = canvas(480, 270);
-    drawScene(c.getContext('2d'), s.id, 2);
+  const thumbs = SCENES.filter((s) => s.id !== TRAINER.home).map((s) => {
+    const c = canvas(ROOM.w, ROOM.h);
+    drawScene(c.getContext('2d'), s.id, 2, true);
     const t = button(c, () => single(a, b, s.id, mode, save.level), 'thumb');
     t.append(el('span', {}, s.name));
     return t;
@@ -495,7 +492,7 @@ function stages(mode, a, b) {
 function logbook(id) {
   const keys = Object.keys(SUBJECTS);
   const heard = (p) => keys.filter((k) => `${p}:${k}` in save.log);
-  const tabs = PIRATES.map((p) => {
+  const tabs = [...PIRATES, TRAINER].map((p) => {
     const b = button(el('span', {}, p.name), () => logbook(p.id), 'tab');
     b.append(el('span', {}, `${heard(p.id).length}/16`));
     b.setAttribute('aria-pressed', String(p.id === id));
@@ -512,11 +509,11 @@ function logbook(id) {
 /** Explain the rules. */
 function howTo() {
   const lines = ['One pirate throws an insult. The other has a few seconds to pick the comeback that fits it.',
-    'The right comeback wounds your rival and gives you the next insult. A wrong one, or silence, wounds you.',
+    'The right comeback drives your rival back a step and gives you the next insult. A wrong one, or silence, drives you back instead.',
+    'Three steps back from the middle and the fight is lost. Win an exchange to take the ground back.',
     'All pirates trade insults on the same 16 subjects, each in their own words. Learn what an insult is really about and you can answer it as anyone.',
-    'Win several exchanges in a row to hit harder.',
-    'When your flair bar is full, press S before you insult to use your signature move.',
-    'Win two rounds to win the fight. If the clock runs out, the healthier pirate takes the round.',
+    'Stuck? The last reply on the list fits any insult. The first time in a fight it holds your ground. After that it costs you a step.',
+    'Every exchange builds flair, and winning builds it faster. When your signature move appears, press S before you insult to use it.',
     'Use the mouse or touch, the arrow keys and Enter, or the number keys. Space skips speech and Escape pauses.'];
   show(el('div', { className: 'page' }, bar('How to play'), el('ul', { className: 'howto' }, ...lines.map((l) => el('li', {}, l)))));
 }
@@ -529,6 +526,8 @@ function togglePause() {
   pause.replaceChildren(el('div', {}, el('h2', { id: 'pause-title' }, 'Paused'), button('Keep fighting', togglePause, 'btn main'), button('Leave fight', () => { togglePause(); title(); })));
   pause.showModal();
 }
+pauseButton.addEventListener('pointerdown', (e) => e.stopPropagation());
+pauseButton.addEventListener('click', togglePause);
 pause.addEventListener('cancel', (e) => { e.preventDefault(); togglePause(); });
 
 /** Move focus to the nearest control in a direction. */
@@ -556,7 +555,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.key === 'Escape' && !world.paused && world.fighting) { e.preventDefault(); togglePause(); return; }
   if (world.paused) return;
-  if (world.choice && /^[1-6]$/.test(e.key)) {
+  if (world.choice && /^[1-7]$/.test(e.key)) {
     const b = world.choice.buttons[e.key - 1];
     if (b && !b.classList.contains('unseen')) b.click();
   } else if (e.key.toLowerCase() === 's' && world.choice?.toggle) world.choice.toggle.click();

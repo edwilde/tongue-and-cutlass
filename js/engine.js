@@ -1,8 +1,8 @@
-import { LINES, SUBJECTS } from './data/lines.js';
-import { pirate } from './data/pirates.js';
+import { LINES, STOCK, SUBJECTS } from './data/lines.js';
+import { PIRATES, TRAINER, pirate } from './data/pirates.js';
 
-export const ROUND_SECONDS = 99;
-export const WINS_NEEDED = 2;
+/** Steps back from the middle that lose the fight. */
+export const STEPS = 3;
 export const LEVELS = {
   deckhand: { name: 'Deckhand', ai: 0.3, seconds: 16, near: 0 },
   sailor: { name: 'Sailor', ai: 0.48, seconds: 12, near: 1 },
@@ -20,33 +20,35 @@ export function shuffle(list, rng) {
   return out;
 }
 
-/** Create one fighter's match state. */
-function fighter(id) {
-  const maxHp = 88 + pirate(id).grit * 8;
-  return { id, maxHp, hp: maxHp, meter: 0, wins: 0, combo: 0, used: [] };
-}
-
-/** One match between two pirates. Holds the rules only: no drawing, no timers. */
+/** One fight between two pirates. Holds the rules only: no drawing, no timers. */
 export class Match {
-  /** Set up a match. */
-  constructor(a, b, { level = 'sailor', rng = Math.random, practice = false } = {}) {
+  /** Set up a fight. `lead` is how many steps side 0 has pushed side 1 back from the middle. */
+  constructor(a, b, { level = 'sailor', rng = Math.random } = {}) {
     this.rng = rng;
     this.level = LEVELS[level];
-    this.practice = practice;
-    this.sides = [fighter(a), fighter(b)];
+    this.sides = [a, b].map((id) => ({ id, meter: 0, used: [], stalls: 0 }));
     this.heard = new Set();
-    this.round = 0;
+    this.lead = 0;
+    this.exchange = null;
     this.attacker = rng() < 0.5 ? 0 : 1;
-    this.startRound();
+    this.dealInsults();
   }
 
-  /** Reset health and the clock for the next round. */
-  startRound() {
-    this.round++;
-    this.clock = ROUND_SECONDS;
-    this.exchange = null;
-    this.winner = null;
-    for (const s of this.sides) Object.assign(s, { hp: s.maxHp, combo: 0 });
+  /** Whose words a side uses for its next line: its own, or for the machine, anybody's. */
+  voice(side) {
+    const { id } = this.sides[side];
+    return id === TRAINER.id ? this.pick(Object.keys(LINES)) : id;
+  }
+
+  /** Pick one item at random. */
+  pick(list) {
+    return list[Math.floor(this.rng() * list.length)];
+  }
+
+  /** Square up again in the middle, keeping what has been learned. */
+  restart() {
+    this.lead = 0;
+    for (const s of this.sides) s.stalls = 0;
     this.dealInsults();
   }
 
@@ -58,7 +60,10 @@ export class Match {
       me.used = me.used.slice(-4);
       fresh = KEYS.filter((k) => !me.used.includes(k));
     }
-    this.hand = shuffle(fresh, this.rng).slice(0, 4).map((subject) => ({ subject, text: LINES[me.id][subject][0] }));
+    this.hand = shuffle(fresh, this.rng).slice(0, 4).map((subject) => {
+      const author = this.voice(this.attacker);
+      return { subject, author, text: LINES[author][subject][0] };
+    });
   }
 
   /** Whether the attacker can afford a signature move. */
@@ -75,7 +80,7 @@ export class Match {
   attack(index, special = false) {
     const me = this.sides[this.attacker];
     const foe = this.sides[this.defender];
-    const { subject, text } = this.hand[index];
+    const { subject, author, text } = this.hand[index];
     me.used.push(subject);
     const effect = special && this.canSpecial ? pirate(me.id).special.id : null;
     if (effect) me.meter = 0;
@@ -85,8 +90,9 @@ export class Match {
     const subjects = shuffle([subject, ...[...near, ...rest].slice(0, size - 1)], this.rng);
     const seconds = (this.level.seconds + pirate(foe.id).nerve * 0.6) * (effect === 'squall' ? 0.5 : 1);
     this.exchange = {
-      subject, text, effect, seconds,
-      options: subjects.map((s) => ({ subject: s, text: LINES[foe.id][s][1] })),
+      subject, author, text, effect, seconds,
+      options: [...subjects.map((s) => ({ subject: s, text: LINES[this.voice(this.defender)][s][1] })),
+        { subject: null, text: this.pick(STOCK), free: foe.stalls === 0 }],
     };
     return this.exchange;
   }
@@ -98,61 +104,31 @@ export class Match {
     const defender = this.defender;
     const reply = index === null ? null : ex.options[index];
     const correct = reply?.subject === ex.subject;
+    const stalled = Boolean(reply?.free);
+    if (reply?.subject === null) this.sides[defender].stalls++;
     const winner = correct ? defender : attacker;
     const w = this.sides[winner];
     const l = this.sides[1 - winner];
-    w.combo++;
-    l.combo = 0;
-    let damage = 11 + pirate(w.id).bite * 1.5;
-    damage *= 1 + Math.min(w.combo - 1, 4) * 0.15;
-    if (ex.effect && !correct) damage *= ex.effect === 'broadside' ? 2 : 1.25;
-    damage = Math.round(damage);
-    l.hp = Math.max(0, l.hp - damage);
-    let chip = 0;
-    if (correct && ex.effect === 'riposte') {
-      chip = Math.min(8, w.hp - 1);
-      w.hp -= chip;
-    }
-    if (!correct && ex.effect === 'seconds') w.hp = Math.min(w.maxHp, w.hp + 20);
-    if (!correct && ex.effect === 'bleed') l.meter = Math.max(0, l.meter - 50);
-    w.meter = Math.min(100, w.meter + 16 + pirate(w.id).flair * 3);
-    l.meter = Math.min(100, l.meter + 9 + pirate(l.id).flair);
-    this.heard.add(`${this.sides[attacker].id}:${ex.subject}`);
-    this.attacker = winner;
+    let steps = 1;
+    if (ex.effect === 'broadside' && !correct) steps = 2;
+    if (stalled || (ex.effect === 'riposte' && correct)) steps = 0;
+    const before = this.lead;
+    this.lead = Math.max(-STEPS, Math.min(STEPS, this.lead + (winner ? -steps : steps)));
+    if (!correct && !stalled && ex.effect === 'bleed') l.meter = 0;
+    else l.meter = Math.min(100, l.meter + 12 + pirate(l.id).flair * 2);
+    if (!stalled) w.meter = Math.min(100, w.meter + 22 + pirate(w.id).flair * 4);
+    this.heard.add(`${ex.author}:${ex.subject}`);
+    this.attacker = ex.effect === 'seconds' ? attacker : winner;
     this.exchange = null;
-    if (this.practice && l.hp === 0) l.hp = l.maxHp;
-    this.checkRound();
-    if (this.winner === null) this.dealInsults();
-    return { correct, winner, damage, chip, combo: w.combo, reply, subject: ex.subject, effect: ex.effect,
-      answer: LINES[this.sides[defender].id][ex.subject][1] };
+    if (this.champion === null) this.dealInsults();
+    return { correct, stalled, author: ex.author, winner, steps: Math.abs(this.lead - before), reply, subject: ex.subject, effect: ex.effect,
+      answer: ex.options.find((o) => o.subject === ex.subject).text };
   }
 
-  /** Run the round clock down. Returns true when it expires. */
-  tick(seconds) {
-    if (this.practice || this.winner !== null) return false;
-    this.clock = Math.max(0, this.clock - seconds);
-    if (this.clock === 0) this.checkRound();
-    return this.clock === 0;
-  }
-
-  /** End the round on a knockout or when time is up. */
-  checkRound() {
-    const [a, b] = this.sides;
-    if (a.hp > 0 && b.hp > 0 && this.clock > 0) return;
-    const [x, y] = [a.hp / a.maxHp, b.hp / b.maxHp];
-    this.winner = x === y ? 'draw' : x > y ? 0 : 1;
-    if (this.winner === 'draw') {
-      if (this.round >= 4) this.winner = this.attacker;
-      else return;
-    }
-    this.sides[this.winner].wins++;
-    this.attacker = 1 - this.winner;
-  }
-
-  /** The index of the side that has won the match, or null. */
+  /** The index of the side that has won, or null while the fight goes on. */
   get champion() {
-    const i = this.sides.findIndex((s) => s.wins >= WINS_NEEDED);
-    return i < 0 ? null : i;
+    if (Math.abs(this.lead) < STEPS) return null;
+    return this.lead > 0 ? 0 : 1;
   }
 
   /** Choose an insult for the computer. */
@@ -163,18 +139,19 @@ export class Match {
   /** Choose a comeback for the computer. It remembers insults it has heard this match. */
   aiAnswer(rung = 0) {
     const ex = this.exchange;
-    let chance = this.level.ai + rung * 0.025;
-    if (this.heard.has(`${this.sides[this.attacker].id}:${ex.subject}`)) chance += 0.2;
+    let chance = this.level.ai + rung * 0.02;
+    if (this.heard.has(`${ex.author}:${ex.subject}`)) chance += 0.2;
     if (ex.effect) chance -= 0.2;
     const right = ex.options.findIndex((o) => o.subject === ex.subject);
     if (this.rng() < Math.min(chance, 0.92)) return right;
-    const wrong = ex.options.map((_, i) => i).filter((i) => i !== right);
-    return wrong[Math.floor(this.rng() * wrong.length)];
+    const stock = ex.options.length - 1;
+    if (ex.options[stock].free && this.rng() < 0.4) return stock;
+    return this.pick(ex.options.map((_, i) => i).filter((i) => i !== right && i !== stock));
   }
 }
 
 /** The arcade ladder: every other pirate in random order, with the boss last. */
 export function ladder(id, rng = Math.random) {
   const boss = id === 'marrow' ? 'gale' : 'marrow';
-  return [...shuffle(Object.keys(LINES).filter((k) => k !== id && k !== boss), rng), boss];
+  return [...shuffle(PIRATES.map((p) => p.id).filter((k) => k !== id && k !== boss), rng), boss];
 }

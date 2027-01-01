@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LINES, SUBJECTS } from '../js/data/lines.js';
 import { PIRATES, pirate } from '../js/data/pirates.js';
-import { Match, ladder, LEVELS } from '../js/engine.js';
+import { Match, ladder, LEVELS, STEPS } from '../js/engine.js';
 import { SCENES } from '../js/art/scenes.js';
 
 /** Make a repeatable random source. */
@@ -55,41 +55,43 @@ test('captain level fills the wrong answers with confusable subjects', () => {
   assert.deepEqual(wrong, [...SUBJECTS[ex.subject].near].sort());
 });
 
-test('a right comeback hurts the attacker and takes the initiative', () => {
+test('a right comeback drives the attacker back a step and takes the initiative', () => {
   const m = match('quill', 'gale');
   m.attack(0);
   const r = m.answer(find(m, true));
   assert.equal(r.correct, true);
-  assert.equal(r.damage, 17);
-  assert.equal(m.sides[0].hp, m.sides[0].maxHp - 17);
-  assert.equal(m.sides[1].hp, m.sides[1].maxHp);
+  assert.equal(r.steps, 1);
+  assert.equal(m.lead, -1);
   assert.equal(m.attacker, 1);
 });
 
-test('a wrong or late comeback hurts the defender and keeps the initiative', () => {
+test('a wrong or late comeback drives the defender back a step and keeps the initiative', () => {
   for (const late of [false, true]) {
     const m = match('quill', 'gale');
     m.attack(0);
     const r = m.answer(late ? null : find(m, false));
     assert.equal(r.correct, false);
-    assert.ok(m.sides[1].hp < m.sides[1].maxHp);
+    assert.equal(m.lead, 1);
     assert.equal(m.attacker, 0);
   }
 });
 
-test('combos raise damage and a loss resets them', () => {
+test('three steps back loses, and winning ground back delays it', () => {
+  assert.equal(STEPS, 3);
   const m = match('quill', 'gale');
-  m.attack(0);
-  const first = m.answer(null).damage;
-  m.attack(0);
-  assert.ok(m.answer(null).damage > first);
-  m.attack(0);
-  m.answer(find(m, true));
-  assert.equal(m.sides[0].combo, 0);
-  assert.equal(m.sides[1].combo, 1);
+  /** Play one exchange that the given side wins. */
+  const won = (side) => { m.attack(0); m.answer(find(m, m.attacker !== side)); };
+  for (const side of [0, 0, 1, 0]) won(side);
+  assert.equal(m.lead, 2);
+  assert.equal(m.champion, null);
+  won(0);
+  assert.equal(m.champion, 0);
+  const n = match('quill', 'gale');
+  for (let i = 0; i < 3; i++) { assert.equal(n.champion, null); n.attack(0); n.answer(find(n, n.attacker === 0)); }
+  assert.equal(n.champion, 1);
 });
 
-test('a signature move needs a full meter and spends it', () => {
+test('a signature move needs full flair and spends it', () => {
   const m = match('quill', 'gale');
   assert.equal(m.attack(0, true).effect, null);
   m.sides[0].meter = 100;
@@ -99,7 +101,15 @@ test('a signature move needs a full meter and spends it', () => {
   assert.equal(m.sides[0].meter, 0);
 });
 
-/** Land a signature move from a full meter and return the match and result. */
+test('both pirates gain flair from an exchange, the winner more', () => {
+  const m = match('quill', 'quill');
+  m.attack(0);
+  m.answer(null);
+  assert.equal(m.sides[0].meter, 30);
+  assert.equal(m.sides[1].meter, 16);
+});
+
+/** Use a signature move from full flair and return the match, exchange and result. */
 const signature = (id, right, tweak = () => {}) => {
   const m = match(id, 'quill');
   m.sides[0].meter = 100;
@@ -109,55 +119,25 @@ const signature = (id, right, tweak = () => {}) => {
 };
 
 test('signature moves do what they say', () => {
-  const normal = match('agnes', 'quill');
-  normal.attack(0);
-  const base = normal.answer(null).damage;
-  assert.ok(Math.abs(signature('agnes', false).r.damage - base * 2) <= 1);
   const full = match('gale', 'quill').attack(0).seconds;
   assert.equal(signature('gale', false).ex.seconds, full / 2);
-  assert.equal(signature('brisket', false, (m) => { m.sides[0].hp = 50; }).m.sides[0].hp, 70);
-  assert.ok(signature('leech', false, (m) => { m.sides[1].meter = 60; }).m.sides[1].meter < 30);
-  const vane = signature('vane', true);
-  assert.equal(vane.m.sides[1].hp, vane.m.sides[1].maxHp - 8);
+  assert.equal(signature('agnes', false).m.lead, 2);
+  assert.equal(signature('agnes', true).m.lead, -1);
+  assert.equal(signature('vane', true).m.lead, 0);
+  assert.equal(signature('vane', true).m.attacker, 1);
+  assert.equal(signature('vane', false).m.lead, 1);
+  assert.equal(signature('brisket', true).m.attacker, 0);
+  assert.equal(signature('brisket', true).m.lead, -1);
+  assert.equal(signature('leech', false, (m) => { m.sides[1].meter = 60; }).m.sides[1].meter, 0);
+  assert.ok(signature('leech', true, (m) => { m.sides[1].meter = 60; }).m.sides[1].meter > 60);
+  assert.equal(signature('leech', true).m.sides[0].meter, 16);
 });
 
-test('a knockout wins the round, the loser opens the next, and two rounds win the match', () => {
-  const m = match('quill', 'gale');
-  m.sides[1].hp = 1;
-  m.attack(0);
-  m.answer(null);
-  assert.equal(m.winner, 0);
-  assert.equal(m.attacker, 1);
-  assert.equal(m.champion, null);
-  m.startRound();
-  assert.equal(m.sides[1].hp, m.sides[1].maxHp);
-  m.sides[1].hp = 1;
-  m.attacker = 0;
-  m.dealInsults();
-  m.attack(0);
-  m.answer(null);
-  assert.equal(m.champion, 0);
-});
-
-test('when time runs out the healthier pirate wins, and level health is a draw', () => {
-  const m = match('quill', 'gale');
-  m.sides[0].hp -= 5;
-  assert.equal(m.tick(98), false);
-  assert.equal(m.tick(2), true);
-  assert.equal(m.winner, 1);
-  const even = match('quill', 'quill');
-  even.tick(200);
-  assert.equal(even.winner, 'draw');
-  assert.equal(even.sides[0].wins + even.sides[1].wins, 0);
-});
-
-test('nobody is knocked out in practice', () => {
+test('nobody can be driven off in practice', () => {
   const m = match('quill', 'gale', { practice: true });
-  m.sides[1].hp = 1;
-  m.attack(0);
-  m.answer(null);
-  assert.equal(m.winner, null);
-  assert.equal(m.sides[1].hp, m.sides[1].maxHp);
+  for (let i = 0; i < 6; i++) { m.attack(0); m.answer(null); }
+  assert.equal(m.lead, 2);
+  assert.equal(m.champion, null);
 });
 
 test('insults are not repeated until the pirate runs low', () => {

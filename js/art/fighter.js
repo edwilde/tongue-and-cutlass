@@ -1,375 +1,386 @@
-import { Pen, canvas, mix, rgb } from './px.js';
+import { canvas, mix, rgb } from './px.js';
 
-const W = 300;
-const H = 170;
-const OX = 150;
-const OY = 158;
+const W = 128;
+const H = 84;
+const OX = 64;
+const OY = 78;
 const RAD = Math.PI / 180;
+const FRAME = 1 / 12;
 
 /** Joint angles in degrees: 0 points down, 90 forward, 180 up. */
 const POSES = {
-  idle: { lean: 4, f1: 30, f2: -4, b1: -24, b2: -34, s1: 38, s2: 96, sw: 128, o1: -30, o2: 25, hd: 0, roll: 0, dy: 0, dx: 0 },
-  think: { lean: -2, f1: 20, f2: 0, b1: -20, b2: -26, s1: 14, s2: 50, sw: 40, o1: 30, o2: 148, hd: -6, roll: 0, dy: 0, dx: 0 },
-  talk: { lean: 9, f1: 34, f2: 0, b1: -28, b2: -36, s1: 10, s2: 46, sw: 30, o1: 62, o2: 118, hd: 5, roll: 0, dy: 0, dx: 4 },
-  lunge: { lean: 20, f1: 66, f2: 4, b1: -50, b2: -56, s1: 84, s2: 90, sw: 91, o1: -80, o2: -120, hd: 4, roll: 0, dy: 0, dx: 46 },
-  parry: { lean: -7, f1: 36, f2: 6, b1: -30, b2: -40, s1: 70, s2: 128, sw: 160, o1: -60, o2: -20, hd: -4, roll: 0, dy: 0, dx: -4 },
-  hit: { lean: -24, f1: 30, f2: -14, b1: -30, b2: -20, s1: 120, s2: 70, sw: 20, o1: 70, o2: 110, hd: -18, roll: -6, dy: 0, dx: -14 },
-  ko: { lean: -6, f1: 24, f2: 4, b1: -8, b2: -30, s1: 150, s2: 165, sw: 150, o1: -40, o2: -60, hd: -8, roll: -84, dy: -10, dx: -24 },
-  win: { lean: -4, f1: 16, f2: 0, b1: -16, b2: -18, s1: 150, s2: 172, sw: 178, o1: -42, o2: 48, hd: -8, roll: 0, dy: 0, dx: 0 },
+  stand: { lean: 0, f1: 6, f2: 2, b1: -6, b2: -6, s1: 8, s2: 24, sw: 24, o1: -10, o2: 8, hd: 0, dx: 0 },
+  idle: { lean: 3, f1: 38, f2: -2, b1: -26, b2: -34, s1: 52, s2: 92, sw: 99, o1: -46, o2: -120, hd: 0, dx: 0 },
+  think: { lean: -3, f1: 30, f2: -4, b1: -20, b2: -26, s1: 34, s2: 76, sw: 70, o1: 28, o2: 150, hd: 0, dx: -1 },
+  talk: { lean: 2, f1: 32, f2: -2, b1: -22, b2: -28, s1: 26, s2: 62, sw: 48, o1: 50, o2: 112, hd: 0, dx: 0 },
+  high: { lean: 7, f1: 48, f2: 2, b1: -36, b2: -44, s1: 104, s2: 112, sw: 104, o1: -60, o2: -120, hd: 0, dx: 4 },
+  low: { lean: 9, f1: 52, f2: 2, b1: -38, b2: -46, s1: 58, s2: 78, sw: 76, o1: -60, o2: -110, hd: 0, dx: 4 },
+  lunge: { lean: 16, f1: 68, f2: 4, b1: -50, b2: -56, s1: 84, s2: 90, sw: 90, o1: -76, o2: -110, hd: 0, dx: 9 },
+  guard: { lean: -6, f1: 30, f2: 0, b1: -30, b2: -40, s1: 62, s2: 116, sw: 142, o1: -50, o2: -120, hd: 0, dx: -2 },
+  hit: { lean: -20, f1: 30, f2: -12, b1: -30, b2: -18, s1: 110, s2: 70, sw: 24, o1: 74, o2: 108, hd: -1, dx: -4 },
+  yield: { lean: -7, f1: 14, f2: -4, b1: -14, b2: -18, s1: 128, s2: 172, sw: 0, o1: -118, o2: -168, hd: 0, dx: 0 },
+  win: { lean: -3, f1: 14, f2: 0, b1: -14, b2: -16, s1: 142, s2: 168, sw: 176, o1: -42, o2: 48, hd: 0, dx: 0 },
+  walkA: { lean: 3, f1: 26, f2: 4, b1: -18, b2: -34, s1: -6, s2: 18, sw: 30, o1: 20, o2: 34, hd: 0, dx: 0 },
+  walkB: { lean: 3, f1: -14, f2: -32, b1: 24, b2: 4, s1: 16, s2: 34, sw: 30, o1: -16, o2: 4, hd: 0, dx: 0 },
 };
 
-/** Follow a limb from a point. */
-const reach = (x, y, a, l) => [x + Math.sin(a * RAD) * l, y + Math.cos(a * RAD) * l];
-
-/** Draw an open or closed mouth. */
-function mouth(p, o, x, y, w = 5) {
-  if (o.talk) p.rect('#3a1020', x, y - 1, w, 4).rect('#f5ecd8', x, y - 1, w, 1);
-  else p.rect('#4a1c28', x, y + (o.hurt ? -1 : 0), w, 1);
-}
-
-/** Draw one eye that blinks and winces. */
-function eye(p, o, x, y, iris = '#22162c', white = '#fdf6e3') {
-  if (o.blink || o.hurt) p.rect('#2a1826', x - 1, y + 1, 5, 1);
-  else p.rect(white, x, y - 1, 4, 4).rect(iris, x + 2, y, 2, 3);
-}
-
-/** How each pirate is built and dressed. Heads are drawn with the neck at 0, 0. */
+/**
+ * How each pirate is built and dressed.
+ * Heads face right, one character per pixel, with the neck under column `neck`.
+ * In every head: e is an eye, m the mouth and n the pixels that open when talking.
+ */
 const LOOKS = {
   quill: {
-    tall: 0.94, wide: 15, skin: '#9c6240', sleeve: '#f4ead2', coat: '#d99a2b', trim: '#6b3f1c', legs: '#4b3a63', boots: '#3a2430', blade: '#dfe8f2', len: 42, thin: true, pitch: 330,
-    head(p, o) {
-      p.oval('#2b1a2e', -5, -17, 13, 13).oval('#2b1a2e', -13, -8, 7, 8).oval('#3d2540', -7, -23, 8, 6);
-      p.oval(this.skin, 2, -11, 9, 11).rect(this.skin, 9, -12, 4, 5);
-      p.poly('#c8433f', -8, -18, 10, -20, 11, -16, -8, -13).poly('#c8433f', -8, -16, -17, -12, -14, -19);
-      eye(p, o, 5, -12);
-      p.c.strokeStyle = '#f7d774'; p.c.lineWidth = 1; p.c.strokeRect(3.5, -14.5, 7, 6); p.rect('#f7d774', -3, -13, 6, 1);
-      p.poly('#fffaf0', -5, -14, -15, -34, -9, -37, -2, -16).line('#8d7fa8', 1, -4, -14, -12, -35);
-      mouth(p, o, 5, -4, 4);
-    },
+    wide: 8, skin: '#9a5c38', sleeve: '#f0e8d0', coat: '#c8862a', legs: '#4a3a78', boots: '#2c1c20', blade: 20, sash: '#b8302c', pitch: 330, neck: 6,
+    inks: { h: '#2a1830', H: '#4a2c50', r: '#c8302c', R: '#8a1c28', f: '#f8f4e8', F: '#a8b0c8', g: '#f0c850' },
+    head: [
+      'f..............', 'fF.............', '.fF..hhhh......', '.ffFhHHhhh.....', '..frrrrrrrr....', '.RRrrrrrrrr....', 'RR.hhhsssss....', '.hhhhsgggsg....',
+      '.hHhhsgegse....', '.hhhssgggssS...', '..hhSsssssSS...', '..hhSssssmm....', '....SSsssnn....', '.....SSsS......'],
   },
   gale: {
-    tall: 1.05, wide: 17, skin: '#c98d68', sleeve: '#24407c', coat: '#24407c', trim: '#e9bd4f', legs: '#e8dcc2', boots: '#2b2030', blade: '#d5e6f5', len: 44, curve: 7, tails: 30, pitch: 210,
-    head(p, o) {
-      const s = Math.sin(o.t * 4) * 3;
-      p.curve('#dfe5ee', 7, -5, -12, -18, -8 + s, -27, 6 + s).curve('#aab6ca', 2, -6, -11, -18, -6 + s, -27, 8 + s).rect('#58c4f0', -29, 4 + s, 5, 4);
-      p.oval('#dfe5ee', -3, -13, 9, 10).oval(this.skin, 2, -10, 9, 11).rect(this.skin, 9, -12, 5, 6);
-      p.line('#8a4a3c', 1, 8, -6, 11, -2);
-      eye(p, o, 5, -13, '#1c5d9a'); p.rect('#dfe5ee', 4, -16, 7, 2);
-      p.poly('#182a56', -19, -19, -8, -32, 8, -33, 20, -20, 10, -16, -8, -16).line('#e9bd4f', 1, -18, -19, -7, -17, 10, -17, 19, -20);
-      p.curve('#7fd8ff', 4, -3, -28, -14, -43, -24, -33 + s);
-      mouth(p, o, 6, -4);
-    },
+    wide: 8, skin: '#d09870', sleeve: '#2848a8', coat: '#2848a8', legs: '#e0d8c0', boots: '#201820', blade: 22, curve: 2, tails: 13, buttons: '#f0c850', belt: '#8a5a28', pitch: 210, neck: 7,
+    inks: { h: '#c8d4e8', H: '#8898c0', k: '#182458', K: '#2c3c88', g: '#f0c850', b: '#58c8f8', B: '#2878c8' },
+    head: [
+      '..bb...........', '.bBbb..........', '..bbkkkk.......', '...kkKKKkk.....', 'kkkKKKKKKKkkkk.', 'ggkkkkkkkkkkggg', '..hhhhsssss....', '.hhHhsswesw....',
+      'hhHhhssweswS...', 'hHh.hsssssSS...', 'hHh.hSsSsss....', 'hh..hSsssmm....', 'hH...SSssnn....', '.h...SSsS......'],
   },
   brisket: {
-    tall: 0.98, wide: 27, belly: 9, skin: '#e8a583', sleeve: '#e9e2d0', coat: '#e9e2d0', trim: '#b64b3b', legs: '#46587a', boots: '#3a2a24', blade: '#d8dde2', len: 32, broad: 9, apron: '#f7f3e6', pitch: 130,
-    head(p, o) {
-      p.oval(this.skin, 1, -10, 12, 12).rect('#d98a6c', 11, -12, 5, 6).oval('#d98a6c', -7, -9, 3, 4);
-      eye(p, o, 5, -14); p.rect('#b5442a', 3, -17, 8, 2);
-      p.poly('#c8502e', 1, -6, 14, -8, 21, -2, 15, -2, 9, -4, 3, 1, -5, -1).oval('#c8502e', 0, 0, 7, 3);
-      p.oval('#fffdf4', -7, -31, 8, 7).oval('#fffdf4', 2, -34, 9, 8).oval('#f1ead8', 10, -30, 7, 6).rect('#fffdf4', -10, -27, 22, 8).rect('#d5cbb4', -10, -21, 22, 2);
-      if (o.talk) mouth(p, o, 7, -2);
-    },
+    wide: 13, skin: '#e89878', sleeve: '#e0d8c8', coat: '#e0d8c8', legs: '#3c5088', boots: '#3a2418', blade: 15, broad: true, belly: '#f8f4e8', bulk: 1, pitch: 130, neck: 6,
+    inks: { w: '#f8f4e8', W: '#b8b8c8', o: '#c85020', O: '#8a3018' },
+    head: [
+      '...wwww.ww.....', '..wwwwwwwwW....', '..wwWwwwwWW....', '...wwwwwwW.....', '...wWwWwWW.....', '...WWWWWWW.....', '..sssssssss....', '..ssssOOsOO....',
+      '..Sssswesws....', '.SsssssssSSS...', '..sssoooooSS...', '..ssooooooooo..', '..Soooommooo.o.', '...ooOonnOo....', '....oooooo.....'],
   },
   leech: {
-    tall: 1.1, wide: 13, skin: '#e9d7c6', sleeve: '#3f7d6a', coat: '#3f7d6a', trim: '#d8f0dc', legs: '#2a3b46', boots: '#1f232e', blade: '#eef6f2', len: 40, teeth: true, tails: 38, pitch: 290,
-    head(p, o) {
-      p.oval('#8d93a6', -4, -14, 10, 11).oval('#a9afc0', -6, -27, 6, 6).rect('#7a2f3d', -9, -23, 9, 2);
-      p.oval(this.skin, 2, -10, 8, 11).poly(this.skin, 8, -13, 15, -7, 8, -6);
-      p.oval('#2c3340', 7, -12, 5, 5).oval(o.hurt ? '#f2b8a8' : '#c5ffd6', 7, -12, 4, 4).rect('#ffffff', 5, -14, 2, 2).rect('#2c3340', -5, -13, 8, 1);
-      if (!o.blink) p.rect('#1f232e', 8, -12, 2, 2);
-      p.poly('#d8f0dc', -8, 0, 8, 0, 11, 5, -9, 5);
-      mouth(p, o, 5, -3, 4);
-    },
+    wide: 7, skin: '#e0d0c0', sleeve: '#2c7868', coat: '#2c7868', legs: '#283850', boots: '#181820', blade: 19, teeth: true, tails: 16, buttons: '#c8f0d8', pitch: 290, neck: 6,
+    inks: { h: '#8088a0', H: '#585c78', r: '#a02838', g: '#88f8c0', G: '#208868', k: '#202838', c: '#c8f0d8' },
+    head: [
+      '...hhh.........', '..hHhhh........', '..hhhHh........', '...rrr.........', '..hhhhhhh......', '.hhHhhhsss.....', '.hHhhkkkkkk....', '.hhhssGggGg....',
+      '..hhssGegGe....', '..hsssGgGGSS...', '...SssssssSS...', '...SSsssmm.....', '....SSssnn.....', '...cccccc......'],
   },
   fathom: {
-    tall: 1, wide: 23, skin: '#c9b184', sleeve: '#b99b67', coat: '#b99b67', trim: '#7b5b34', legs: '#a5885a', boots: '#4b4a52', blade: '#8f9ba3', len: 46, barb: true, bigBoots: true, pitch: 95,
-    head(p, o) {
-      p.oval('#a8641f', 0, 1, 15, 5).oval('#d98f2f', 0, -14, 16, 16).oval('#f4bf58', -4, -20, 8, 6).rect('#8a4e18', -3, -33, 7, 4);
-      p.oval('#8a4e18', 7, -14, 9, 9).oval('#173945', 8, -14, 7, 7).oval('#2e6a78', 7, -16, 5, 4);
-      if (o.blink || o.hurt) p.rect('#d8f4ee', 5, -14, 7, 1);
-      else p.rect('#d8f4ee', 5, -15, 2, 3).rect('#d8f4ee', 10, -15, 2, 3);
-      if (o.talk) p.rect('#d8f4ee', 6, -10, 5, 2);
-      p.oval('#8a4e18', -11, -13, 4, 4).oval('#173945', -11, -13, 2, 2);
-      p.curve('#6b5a4a', 4, -13, -18, -30, -24, -27, 2);
-      for (const [x, y] of [[-10, 1], [-3, 3], [5, 3], [11, 1]]) p.rect('#f4bf58', x, y, 2, 2);
-    },
+    wide: 12, skin: '#b88a40', sleeve: '#a08050', coat: '#a08050', legs: '#907048', boots: '#383840', blade: 23, barb: true, bulk: 1, belt: '#4a3018', pitch: 95, neck: 6,
+    inks: { o: '#d88828', O: '#8a4c18', y: '#f8d070', k: '#102830', K: '#1c5060', x: '#50402c' },
+    head: [
+      '.....OO........', '...ooooooo.....', '..oyyoooooO....', '.oyyooOOOOOO...', '.oyooOOkkkkOO..', '.oyooOkkkkkkO..', '.ooooOkeKkekO..', '.oOOoOkkKkkkO..',
+      '.oOkOOkkmmkkO..', '.oOOoOOknnkOO..', '.ooooooOOOOO...', '..oooooooooO...', '.yOOyOOOyOOOy..', '..OOOOOOOOOO...'],
   },
   zephyrine: {
-    tall: 1.04, wide: 15, skin: '#6d3d2c', sleeve: '#7a3aa0', coat: '#7a3aa0', trim: '#f3c94f', legs: '#54287a', boots: '#2b1638', blade: '#f6e6b4', len: 40, curve: 12, skirt: '#54287a', pitch: 250,
-    head(p, o) {
-      p.oval(this.skin, 1, -10, 9, 11).rect(this.skin, 8, -11, 4, 5);
-      eye(p, o, 5, -12, '#2a8f7a'); p.rect('#3ad0b0', 4, -15, 6, 2);
-      p.oval('#c23e8f', -3, -24, 14, 10).oval('#e060ac', -7, -27, 7, 5).line('#8d2468', 1, -15, -21, 2, -30).line('#8d2468', 1, -12, -17, 9, -24);
-      p.oval('#f3c94f', 6, -24, 4, 5).oval('#44e0d0', 6, -24, 2, 3);
-      p.curve('#e060ac', 5, -13, -19, -22, -10, -19, 6 + Math.sin(o.t * 2) * 2);
-      p.c.strokeStyle = '#f3c94f'; p.c.lineWidth = 1.5; p.c.beginPath(); p.c.arc(-5, -2, 4, 0, 7); p.c.stroke();
-      p.rect('#d8446c', 6, -4, 4, o.talk ? 4 : 2);
-    },
+    wide: 8, skin: '#70402c', sleeve: '#8030a8', coat: '#8030a8', legs: '#582080', boots: '#281030', blade: 19, curve: 5, skirt: '#582080', sash: '#e8b838', pitch: 250, neck: 6,
+    inks: { p: '#d03890', P: '#881c68', q: '#f878c0', g: '#f0c850', t: '#40e0c8', r: '#e04868' },
+    head: [
+      '....ppppp......', '..ppqqqppPP....', '.ppqqppPPppP...', '.pqppPPppppP...', '.pPPPppppgtg...', '..PpppppPPgP...', '...Pssssssss...', '.pPssssttstt...',
+      '.pP.sssweswe...', '.pg.ssssssSS...', 'pPgg.Ssssss....', 'pP.g.Ssssmm....', 'P....SSssnn....', '.....SSsS......'],
   },
   agnes: {
-    tall: 1.02, wide: 26, skin: '#d08a62', sleeve: '#d08a62', coat: '#7d8794', trim: '#c5ced8', legs: '#5b3a2b', boots: '#2d2226', blade: '#aab4be', len: 46, broad: 8, apron: '#7a4a2c', bulk: 2, pitch: 150,
-    head(p, o) {
-      p.oval(this.skin, 1, -10, 11, 12).rect('#bd7650', 10, -11, 4, 5).rect('#a9633f', 2, -3, 10, 3);
-      p.poly('#ff7a2e', -12, -12, -13, -26, -6, -24, -6, -35, 1, -26, 6, -36, 8, -24, 14, -27, 11, -17, -8, -17).poly('#ffc04a', -5, -19, -4, -28, 1, -22, 5, -29, 7, -19);
-      p.rect('#3a2a2c', -11, -19, 24, 4).oval('#c59a4a', 7, -17, 5, 4).oval('#8fe0e8', 7, -17, 3, 3);
-      eye(p, o, 5, -11); p.rect('#2b1c22', -4, -7, 5, 2).rect('#2b1c22', 1, -5, 3, 1);
-      mouth(p, o, 5, -3, 6);
-    },
+    wide: 12, skin: '#c87c50', sleeve: '#c87c50', coat: '#68748c', legs: '#4c3428', boots: '#201c20', blade: 21, broad: true, apron: '#7a4020', bulk: 1, pitch: 150, neck: 6,
+    inks: { o: '#f06820', O: '#a83418', y: '#f8b838', k: '#302428', g: '#c89038', G: '#88d8e8', x: '#3a2020' },
+    head: [
+      '..o...oo...o...', '..oo.oyo..oo...', '.ooyooyyooyo...', '.oOyyoyyoyoo...', '.oOooyoooooo...', '.OkkkkgGgkgG...', '..OOssgggsgg...', '..Osssssssss...',
+      '..Ssssswesws...', '..SsssxsssSS...', '..Ssssssssss...', '..SSsssssmm....', '...SSssssnn....', '...SSSsss......'],
   },
   vane: {
-    tall: 1.1, wide: 14, skin: '#f3ddd0', sleeve: '#c75a86', coat: '#c75a86', trim: '#fff3da', legs: '#fff3da', boots: '#33202e', blade: '#f2f4ff', len: 48, thin: true, tails: 32, cravat: true, pitch: 225,
-    head(p, o) {
-      p.oval('#e9e6f2', -4, -25, 11, 15).oval('#fbfaff', 1, -34, 9, 8).oval('#d3cfe2', -10, -12, 5, 5).oval('#d3cfe2', -11, -4, 5, 4).oval('#fbfaff', -9, -22, 5, 4);
-      p.rect('#2b1d30', -14, 0, 6, 3);
-      p.oval(this.skin, 2, -11, 8, 11).poly(this.skin, 8, -14, 15, -9, 8, -7).oval('#f0a8a8', 3, -7, 3, 2);
-      eye(p, o, 5, -14); p.rect('#4a3040', 4, -18, 6, 1).rect('#2b1018', -1, -5, 2, 2);
-      p.c.strokeStyle = '#e9bd4f'; p.c.lineWidth = 1; p.c.strokeRect(4.5, -15.5, 6, 6); p.line('#e9bd4f', 1, 5, -9, 0, 2);
-      p.line('#3a2230', 1, 6, -5, 12, -5, 15, -8);
-      mouth(p, o, 7, -3, 4);
-    },
+    wide: 7, skin: '#f0d8c8', sleeve: '#b83868', coat: '#b83868', legs: '#f0e8d8', boots: '#281820', blade: 24, tails: 15, cravat: true, buttons: '#f0c850', pitch: 225, neck: 6,
+    inks: { w: '#f8f8ff', W: '#a8a8c8', k: '#281820', r: '#e89098', g: '#f0c850' },
+    head: [
+      '....wwwww......', '...wwwWwww.....', '..wwWwwwwww....', '..wWwwwwWww....', '..wwwwWwwsss...', '.wwWwwwssssss..', '.wWWwwsskkskk..', '..wwWssswegeg..',
+      '.wwW.ssssssSSS.', '.wWWksssrssS...', 'kkww.Sssskkkk.k', '.k...Ssssmm.kk.', '......Sssnn....', '.....wwwww.....'],
   },
   otto: {
-    tall: 0.96, wide: 19, skin: '#d9549c', sleeve: '#d9549c', coat: '#3b2f6b', trim: '#f0b840', legs: '#d9549c', boots: '#d9549c', blade: '#dcebf2', len: 40, curve: 5, tentacles: true, pitch: 180,
-    head(p, o) {
-      p.oval('#b53c80', -7, -24, 18, 19, -0.4).oval(this.skin, -5, -25, 17, 18, -0.4).oval('#f07fbc', -12, -33, 6, 4, -0.5);
-      for (const [x, y] of [[-17, -22], [-11, -16], [-16, -30]]) p.oval('#a02f70', x, y, 2, 2);
-      p.oval(this.skin, 2, -9, 11, 10);
-      if (o.blink || o.hurt) p.rect('#5a1740', 3, -12, 8, 2);
-      else p.oval('#ffe9a8', 7, -12, 5, 5).rect('#2a1030', 5, -13, 7, 2);
-      p.poly('#3b2f6b', -12, -38, 2, -49, 16, -39, 11, -33, -9, -33).line('#f0b840', 1, -11, -37, 14, -38).oval('#f0b840', 4, -41, 2, 2);
-      for (let i = 0; i < 4; i++) p.curve('#c9468e', 3, -1 + i * 4, -3, 2 + i * 4, 5, i * 4 + Math.sin(o.t * 3 + i) * 2, 9 + (o.talk ? 2 : 0));
-    },
+    wide: 10, skin: '#d84898', sleeve: '#d84898', coat: '#383080', legs: '#d84898', boots: '#d84898', blade: 20, curve: 3, tentacles: true, buttons: '#f0c850', pitch: 180, neck: 8,
+    inks: { k: '#282060', K: '#483c98', g: '#f0c850', q: '#f890c8', y: '#f8e8a0', p: '#a02870' },
+    head: [
+      '.......kkkk.......', '.....kkKKgKkk.....', '...kkKKKKKKKKkkk..', '..gggkkkkkkkkggg..', '..sqqssssss.......', '.sqqssspssss......', '.sqssssssssss.....', '.sspsssssssss.....',
+      '.Ssssssssyyyy.....', '.SSspsssyyeeys....', '..SSssssyyyyys....', '...SSssssyyyss....', '....SSssssssss....', '....pSsSmsSsps....', '....p.pSnpS.ps....', '......p..p..p.....'],
   },
   marrow: {
-    tall: 1.08, wide: 17, skin: '#e6e4c8', sleeve: '#2f4a46', coat: '#2f4a46', trim: '#8fb59a', legs: '#e6e4c8', boots: '#332a30', blade: '#b58a5e', len: 45, curve: 6, ribs: true, tails: 36, ragged: true, bones: true, pitch: 110,
-    head(p, o) {
-      p.oval(this.skin, 0, -15, 11, 11).rect(this.skin, -1, -9, 11, 6).rect('#b9b798', -7, -8, 6, 3);
-      p.oval('#152420', 6, -14, 4, 4).oval('#152420', -2, -14, 3, 4).poly('#152420', 10, -10, 12, -7, 9, -7);
-      if (!o.blink) p.rect('#6dffb8', 6, -15, 2, o.hurt ? 1 : 3).rect('#6dffb8', -2, -15, 2, o.hurt ? 1 : 3);
-      const j = o.talk ? 3 : 0;
-      p.rect('#152420', 0, -4, 10, 1 + j).rect(this.skin, -1, -3 + j, 11, 4);
-      for (let i = 0; i < 4; i++) p.rect('#8a886c', 1 + i * 2.5, -6, 1, 3);
-      p.poly('#1d2c2c', -20, -18, -10, -34, 1, -29, 12, -35, 19, -19, 8, -22, -8, -22).line('#8fb59a', 1, -19, -18, -8, -23, 8, -23, 18, -19);
-      p.rect('#e6e4c8', -2, -29, 5, 3).line('#e6e4c8', 1, -4, -25, 5, -25);
-    },
+    wide: 8, skin: '#d8d4b0', sleeve: '#28504c', coat: '#28504c', legs: '#d8d4b0', boots: '#281c20', blade: 21, curve: 3, tails: 15, ragged: true, ribs: true, bones: true, pitch: 110, neck: 7,
+    inks: { k: '#142020', K: '#28383c', c: '#88b890', w: '#e8e4c8', o: '#0c1414' },
+    head: [
+      '......kk.......', '....kkKKkk.....', '..kkKKwwKKkk...', '.kkKKKwwKKKKkk.', 'kcckkkkkkkkkcck', '.c..sssssss.cc.', '...sssssssss...', '...Ssooosoo....',
+      '...Ssoeosoe....', '...SSooosoos...', '....SssssoS....', '....SSmsmsm....', '.....nnnnnn....', '.....SsSsSs....', '......SSSS.....'],
   },
 };
 
 /** The voice pitch for a pirate. */
 export const pitchOf = (id) => LOOKS[id].pitch;
 
-/** Draw a two-part limb with a lit edge. Returns both joints. */
-function limb(p, x, y, a1, l1, a2, l2, w, col) {
-  const [kx, ky] = reach(x, y, a1, l1);
-  const [ex, ey] = reach(kx, ky, a2, l2);
-  p.line(mix(col, '#1a1030', 0.35), w, x, y, kx, ky, ex, ey);
-  p.line(col, Math.max(1, w - 2.5), x + 0.7, y - 0.7, kx + 0.7, ky - 0.7, ex + 0.5, ey - 0.7);
-  return [kx, ky, ex, ey];
+const packed = new Map();
+/** Turn a #rrggbb colour into one 32-bit pixel. */
+function ink(hex) {
+  if (!packed.has(hex)) {
+    const [r, g, b] = rgb(hex);
+    packed.set(hex, (255 << 24 | b << 16 | g << 8 | r) >>> 0);
+  }
+  return packed.get(hex);
 }
 
-/** Draw a blade from a hand. */
+const shades = new Map();
+/** The dark, middle and light tones of a colour. */
+function tones(hex) {
+  if (!shades.has(hex)) shades.set(hex, [mix(hex, '#08082c', 0.48), hex, mix(hex, '#fff8d8', 0.3)]);
+  return shades.get(hex);
+}
+
+const sheet = canvasOnce();
+/** Hold the shared sprite canvas, made on first use. */
+function canvasOnce() {
+  let c = null;
+  return () => {
+    if (!c) {
+      const node = canvas(W, H);
+      const ctx = node.getContext('2d');
+      const img = ctx.createImageData(W, H);
+      c = { node, ctx, img, px: new Uint32Array(img.data.buffer) };
+    }
+    return c;
+  };
+}
+
+/** Plots hard-edged, three-tone shapes. The light comes from `lit`: 1 in front, -1 behind. */
+class Plot {
+  /** Start with a clear sheet. */
+  constructor(px, lit) {
+    this.px = px.fill(0);
+    this.lit = lit;
+  }
+
+  /** Set one pixel, measured from the feet. */
+  dot(x, y, hex) {
+    const [i, j] = [Math.round(x) + OX, Math.round(y) + OY];
+    if (i >= 0 && j >= 0 && i < W && j < H) this.px[j * W + i] = ink(hex);
+  }
+
+  /** Draw a tapered limb. */
+  limb(x1, y1, x2, y2, w1, w2, hex, shift = 0) {
+    const t = tones(hex);
+    const [dx, dy] = [x2 - x1, y2 - y1];
+    const len = dx * dx + dy * dy || 1;
+    const pad = Math.max(w1, w2) / 2 + 1;
+    for (let y = Math.floor(Math.min(y1, y2) - pad); y <= Math.max(y1, y2) + pad; y++) {
+      for (let x = Math.floor(Math.min(x1, x2) - pad); x <= Math.max(x1, x2) + pad; x++) {
+        const k = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / len));
+        const [ox, oy] = [x - x1 - dx * k, y - y1 - dy * k];
+        const r = (w1 + (w2 - w1) * k) / 2;
+        if (ox * ox + oy * oy > r * r) continue;
+        const side = (ox * this.lit - oy * 0.8) / r;
+        this.dot(x, y, t[Math.max(0, (side > 0.45 ? 2 : side < -0.3 ? 0 : 1) - shift)]);
+      }
+    }
+  }
+
+  /** Fill a polygon, lighter on the lit side. */
+  shape(hex, p, shift = 0) {
+    const t = tones(hex);
+    const ys = p.filter((_, i) => i % 2);
+    for (let y = Math.round(Math.min(...ys)); y <= Math.max(...ys); y++) {
+      const hits = [];
+      for (let i = 0; i < p.length; i += 2) {
+        const [ax, ay, bx, by] = [p[i], p[i + 1], p[(i + 2) % p.length], p[(i + 3) % p.length]];
+        if ((ay <= y) !== (by <= y)) hits.push(ax + ((y - ay) / (by - ay)) * (bx - ax));
+      }
+      hits.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < hits.length; i += 2) {
+        const [l, r] = [Math.round(hits[i]), Math.round(hits[i + 1])];
+        for (let x = l; x <= r; x++) {
+          const f = (r === l ? 0.5 : (x - l) / (r - l) - 0.5) * 2 * this.lit;
+          this.dot(x, y, t[Math.max(0, (f > 0.55 ? 2 : f < -0.3 ? 0 : 1) - shift)]);
+        }
+      }
+    }
+  }
+}
+
+/** Follow a limb from a point. */
+const reach = (x, y, a, l) => [x + Math.sin(a * RAD) * l, y + Math.cos(a * RAD) * l];
+
+/** Draw a sword from a hand. */
 function weapon(p, L, x, y, a) {
-  p.c.save();
-  p.c.translate(x, y);
-  p.c.rotate(-a * RAD);
-  const n = L.len;
-  const k = L.curve ?? 0;
-  const w = L.broad ?? (L.thin ? 2 : 4);
-  if (k) p.curve(mix(L.blade, '#203040', 0.4), w, 0, 4, 1, n * 0.6, k, n).curve(L.blade, w - 2, 0.7, 4, 1.7, n * 0.6, k + 0.5, n - 2);
-  else p.poly(mix(L.blade, '#203040', 0.4), -w / 2, 2, w / 2, 2, w / 2, n - w, 0, n, -w / 2, n - w).rect(L.blade, -w / 2, 3, Math.max(1, w / 2), n - 6);
-  if (L.teeth) for (let i = 10; i < n - 4; i += 4) p.poly(L.blade, 1, i, 5, i + 2, 1, i + 4);
-  if (L.barb) p.poly(L.blade, 0, n + 6, 6, n - 8, 0, n - 4, -6, n - 8);
-  p.rect('#e9b949', -5, 1, 10, 3).rect('#5a3420', -1.5, -5, 3, 6);
-  if (L.thin) { p.c.strokeStyle = '#e9b949'; p.c.lineWidth = 1.5; p.c.beginPath(); p.c.arc(0, 0, 5, -0.3, 2.2); p.c.stroke(); }
-  p.c.restore();
+  const n = L.blade;
+  const [ux, uy] = [Math.sin(a * RAD), Math.cos(a * RAD)];
+  for (let i = -2; i <= n; i += 0.5) {
+    const bend = L.curve ? Math.sin((Math.max(0, i) / n) * Math.PI) * L.curve : 0;
+    const [bx, by] = [x + ux * i + uy * bend, y + uy * i - ux * bend];
+    if (i < 1) { p.dot(bx, by, '#6a4020'); continue; }
+    if (L.broad && i > 2 && i < n - 1) p.dot(bx + uy, by - ux, '#7888a8');
+    if (L.teeth && Math.floor(i) % 3 === 0) p.dot(bx - uy, by + ux, '#a8b8c8');
+    p.dot(bx, by, i % 5 < 3 ? '#e8f0f8' : '#a8b8d8');
+  }
+  for (const s of [-2, -1, 0, 1, 2]) p.dot(x + ux + uy * s, y + uy - ux * s, '#e8b840');
+  if (L.barb) for (const s of [1, 2, 3]) { p.dot(x + ux * (n - s) + uy * s, y + uy * (n - s) - ux * s, '#e8f0f8'); p.dot(x + ux * (n - s) - uy * s, y + uy * (n - s) + ux * s, '#a8b8d8'); }
 }
 
-/** Draw the pirate at the current pose, feet near 0, 0. */
+/** Stamp a head with its neck at x, y. */
+function stamp(p, L, x, y, o) {
+  const skin = tones(L.skin);
+  L.head.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      const c = row[i];
+      if (c === '.' || c === ' ') continue;
+      let hex = c === 's' ? skin[1] : c === 'S' ? skin[0] : L.inks[c];
+      if (c === 'w' && !L.inks.w) hex = o.shut ? skin[0] : '#f8f8f0';
+      if (c === 'e') hex = o.shut ? skin[0] : L.glow ?? (L.bones ? '#58ffa8' : L === LOOKS.fathom ? '#d8fff0' : '#101020');
+      if (c === 'm') hex = o.talk ? '#50101c' : mix(L.skin, '#401018', 0.6);
+      if (c === 'n') hex = o.talk ? (L.bones ? '#0c1414' : '#a83840') : skin[1];
+      p.dot(x + i - L.neck, y + j - L.head.length + 1, hex);
+    }
+  });
+}
+
+/** Draw the pirate at the current pose, feet at 0, 0. */
 function body(p, L, q, o) {
-  const k = L.tall;
   const bulk = L.bulk ?? 0;
-  const legW = L.bones ? 4 : 8 + bulk;
-  const [thigh, shin, torso] = [25 * k, 26 * k, 36 * k];
-  const drop = Math.max(reach(0, 0, q.f1, thigh)[1] + reach(0, 0, q.f2, shin)[1], reach(0, 0, q.b1, thigh)[1] + reach(0, 0, q.b2, shin)[1]);
-  const hy = -drop - 3;
-  const breathe = Math.sin(o.t * 2.6) * 0.9;
-  const [nx, ny] = [Math.sin(q.lean * RAD) * torso, hy - Math.cos(q.lean * RAD) * torso + breathe];
-  const [sx, sy] = [nx * 0.9, ny + 6];
   const half = L.wide / 2;
-  const dark = mix(L.coat, '#160d2c', 0.4);
-  const arm = L.bones ? 5 : 7 + bulk * 1.5;
+  const leg = L.bones ? 2 : 4 + bulk;
+  const arm = L.bones ? 2.4 : 3.2 + bulk * 0.6;
+  const drop = Math.max(reach(0, 0, q.f1, 10)[1] + reach(0, 0, q.f2, 9)[1], reach(0, 0, q.b1, 10)[1] + reach(0, 0, q.b2, 9)[1]);
+  const hy = -drop - 2;
+  const [nx, ny] = [Math.sin(q.lean * RAD) * 15, hy - Math.cos(q.lean * RAD) * 15 + o.breath];
+  const [sx, sy] = [nx * 0.9, ny + 3];
+
+  const off = reach(sx - half * 0.5, sy, q.o1, 7);
+  const offHand = reach(...off, q.o2, 7);
+  p.limb(sx - half * 0.5, sy, ...off, arm, arm, L.sleeve, 1);
+  p.limb(...off, ...offHand, arm, arm - 0.8, L.sleeve, 1);
+  p.limb(...offHand, ...offHand, 2.6, 2.6, L.skin, 1);
 
   if (L.tails) {
-    const s = Math.sin(o.t * 3) * 2;
-    p.poly(dark, -half, hy - 6, half * 0.6, hy - 4, half * 0.2, hy + L.tails * 0.8, -half - 8 + s, hy + L.tails);
-    if (L.ragged) for (let i = 0; i < 3; i++) p.poly(dark, -half - 6 + i * 6, hy + L.tails - 5, -half - 1 + i * 6, hy + L.tails - 5, -half - 5 + i * 6 + s, hy + L.tails + 6);
+    const back = -half - 4 - q.b1 * 0.06 + o.sway;
+    p.shape(L.coat, [-half, hy - 3, half * 0.5, hy - 2, half * 0.2, hy + L.tails * 0.8, back, hy + L.tails], 1);
+    if (L.ragged) for (let i = 0; i < 4; i++) p.shape(L.coat, [back + i * 2, hy + L.tails - 1, back + 1 + i * 2, hy + L.tails - 1, back + i * 2, hy + L.tails + 2 + (i % 2) * 2], 1);
   }
-  const off = limb(p, sx - half * 0.5, sy, q.o1, 17 * k, q.o2, 16 * k, arm, mix(L.sleeve, '#160d2c', 0.3));
-  p.oval(mix(L.skin, '#160d2c', 0.2), off[2], off[3], L.bones ? 2.5 : 4);
-
   if (L.tentacles) {
-    for (let i = 0; i < 6; i++) {
-      const x = -24 + i * 10 + (i > 2 ? 3 : 0);
-      const s = Math.sin(o.t * 2.4 + i * 1.3) * 3;
-      const c = i % 2 ? L.skin : '#b53c80';
-      p.curve(c, 9, (i - 2.5) * 3, hy, x * 0.7 + s, hy * 0.35, x, -3).curve(c, 5, x, -3, x + 8 * Math.sign(x), 1, x + 9 * Math.sign(x), -6 + s);
-      p.oval('#ffc2e2', x * 0.82 + s * 0.5, hy * 0.42, 1.5).oval('#ffc2e2', x * 0.95, hy * 0.2, 1.5);
+    for (const i of [0, 5, 1, 4, 2, 3]) {
+      const x = (i - 2.5) * 4.6;
+      const s = Math.round(Math.sin(o.t * 2.4 + i * 1.3) * 1.6);
+      const curl = Math.sign(x);
+      p.limb((i - 2.5) * 1.6, hy, x * 0.8 + s, hy * 0.4, 4, 3.4, L.skin, i % 2);
+      p.limb(x * 0.8 + s, hy * 0.4, x * 1.1, -1, 3.4, 2.6, L.skin, i % 2);
+      p.limb(x * 1.1, -1, x * 1.1 + curl * 4, -1 - (i % 2), 2.4, 1.6, L.skin, i % 2);
+      p.dot(x * 0.9, hy * 0.3, '#f8b0d8');
+      p.dot(x, hy * 0.15, '#f8b0d8');
     }
   } else if (L.skirt) {
-    const [fx] = [reach(0, 0, q.f1, 50)[0]];
-    const bx = reach(0, 0, q.b1, 50)[0];
-    p.poly(mix(L.skirt, '#160d2c', 0.3), -half, hy - 4, half, hy - 4, fx + 9, -2, bx - 9, -2).poly(L.skirt, -2, hy - 4, half, hy - 4, fx + 7, -3, fx - 9, -3);
-    p.line(L.trim, 2, bx - 8, -4, fx + 7, -4).rect('#2b1638', fx, -3, 11, 4).rect('#2b1638', bx - 4, -3, 9, 4);
+    const [fx] = reach(0, 0, q.f1, 19);
+    const [bx] = reach(0, 0, q.b1, 19);
+    p.shape(L.boots, [bx - 2, -2, bx + 3, -2, bx + 4, 0, bx - 2, 0]);
+    p.shape(L.boots, [fx - 2, -2, fx + 3, -2, fx + 5, 0, fx - 2, 0]);
+    p.shape(L.skirt, [-half, hy - 2, half, hy - 2, fx + 4, -3, bx - 4, -3]);
+    p.limb(half * 0.2, hy, (fx + bx) / 2, -4, 1, 1, L.skirt, 2);
+    for (let x = Math.round(bx - 4); x <= fx + 4; x++) p.dot(x, -4, x % 3 ? '#e8b838' : '#a06820');
   } else {
-    for (const [a, b, side] of [[q.b1, q.b2, -1], [q.f1, q.f2, 1]]) {
-      const col = side < 0 ? mix(L.legs, '#160d2c', 0.3) : L.legs;
-      const [kx, ky, ex, ey] = limb(p, side * half * 0.35, hy, a, thigh, b, shin, legW, col);
-      const bw = L.bigBoots ? 13 : 9;
-      p.line(L.boots, bw - 1, kx + (ex - kx) * 0.5, ky + (ey - ky) * 0.5, ex, ey - 1);
-      p.poly(L.boots, ex - bw / 2, ey - 3, ex + bw * 0.5, ey - 3, ex + bw * 1.05, ey + 1, ex + bw * 1.05, ey + 4, ex - bw / 2, ey + 4);
-      p.rect(mix(L.boots, '#ffffff', 0.25), kx + (ex - kx) * 0.5 - bw / 2, ky + (ey - ky) * 0.45, bw, 2);
+    for (const [a, b, back] of [[q.b1, q.b2, 1], [q.f1, q.f2, 0]]) {
+      const hx = (back ? -1 : 1) * half * 0.3;
+      const knee = reach(hx, hy, a, 10);
+      const foot = reach(...knee, b, 9);
+      p.limb(hx, hy, ...knee, leg + 0.6, leg - 0.2, L.legs, back);
+      p.limb(...knee, ...foot, leg - 0.4, leg - 1, L.legs, back);
+      const top = [knee[0] + (foot[0] - knee[0]) * 0.45, knee[1] + (foot[1] - knee[1]) * 0.45];
+      p.limb(...top, ...foot, L.bones ? 3.4 : leg + 0.4, leg - 0.2, L.boots, back);
+      const [fx, fy] = [Math.round(foot[0]), Math.round(foot[1])];
+      p.shape(L.boots, [fx - 2, fy - 1, fx + 2, fy - 1, fx + 4 + bulk, fy + 1, fx + 4 + bulk, fy + 2, fx - 2, fy + 2], back);
     }
   }
 
-  p.poly(dark, nx - half, ny + 3, nx + half * 0.7, ny + 2, half * 0.9, hy + 3, -half * 0.9, hy + 3);
-  p.poly(L.coat, nx - half * 0.6, ny + 2, nx + half * 0.8, ny + 2, half * 0.9, hy + 2, -half * 0.5, hy + 2);
-  p.oval(L.coat, nx - half * 0.3, ny + 6, half * 0.9, 6);
-  if (L.belly) p.oval(L.apron, half * 0.4, hy - 10, half * 1.15, 18).oval('#d9a08a', half * 0.6, hy - 8, 3, 2).oval('#c98a3a', half * 0.1, hy - 16, 2, 3);
-  else if (L.apron) p.poly(L.apron, nx - 2, ny + 16, half * 0.85, hy - 14, half * 0.9, hy + 14, -half * 0.4, hy + 14).rect('#4a2a1a', -half * 0.3, hy - 2, half * 1.1, 2);
+  p.shape(L.coat, [nx - half, ny + 2, nx - half * 0.4, ny, nx + half * 0.5, ny, nx + half * 0.9, ny + 2, half * 0.9, hy + 1, -half * 0.9, hy + 1]);
+  if (L.belly) {
+    for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) if (x * x + y * y * 0.8 < 44) p.dot(half * 0.25 + x, hy - 5 + y, tones(L.belly)[x * p.lit - y > 5 ? 2 : x * p.lit - y < -4 ? 0 : 1]);
+    p.dot(half * 0.6, hy - 6, '#c85030');
+    p.dot(half * 0.1, hy - 2, '#c88830');
+  } else if (L.apron) p.shape(L.apron, [nx - 1, ny + 5, nx + half * 0.8, ny + 5, half, hy + 7, -half * 0.5, hy + 7]);
   else if (L.ribs) {
-    p.poly('#101a1c', nx, ny + 4, nx + half * 0.7, ny + 4, half * 0.8, hy - 2, 0, hy - 2);
-    for (let i = 0; i < 5; i++) p.line(L.skin, 1.5, nx * (1 - i / 6) + 1, ny + 8 + i * 5, nx * (1 - i / 6) + half * 0.75, ny + 7 + i * 5);
-  } else {
-    p.poly(L.trim, nx + half * 0.25, ny + 3, nx + half * 0.5, ny + 3, half * 0.55, hy, half * 0.3, hy);
-    for (let i = 0; i < 3; i++) p.rect('#ffe08a', nx * (1 - i / 4) + half * 0.05, ny + 11 + i * 7, 2, 2);
+    p.shape('#0c1818', [nx - 1, ny + 2, nx + half * 0.7, ny + 2, half * 0.7, hy - 1, 0, hy - 1]);
+    for (let i = 0; i < 5; i++) for (let x = 0; x < 4; x++) p.dot(nx * (1 - i / 6) + x, ny + 3 + i * 2, tones(L.skin)[x > 2 ? 0 : 1]);
   }
-  if (L.cravat) p.oval('#ffffff', nx + 4, ny + 5, 5, 4).oval('#ffffff', nx + 5, ny + 11, 4, 5);
-  p.rect('#3a2026', -half * 0.9, hy - 1, half * 1.8, 4).rect('#f0c04a', half * 0.25, hy - 2, 5, 5);
+  if (L.buttons) for (let i = 0; i < 4; i++) p.dot(nx * (1 - i / 5) + half * 0.45, ny + 4 + i * 3, L.buttons);
+  if (L.cravat) for (const [x, y] of [[0, 1], [1, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 4], [1, 4]]) p.dot(nx + x, ny + y, y > 3 ? '#a8a8c8' : '#f8f8ff');
+  if (!L.apron) for (let x = -Math.floor(half * 0.9); x <= half * 0.9; x++) { p.dot(x, hy, L.sash ?? L.belt ?? '#402418'); if (L.sash) p.dot(x, hy + 1, tones(L.sash)[0]); }
+  if (!L.sash && !L.apron) { p.dot(half * 0.3, hy, '#f0c850'); p.dot(half * 0.3 + 1, hy, '#f0c850'); }
+  if (L.sash) p.limb(-half * 0.5, hy + 1, -half * 0.8 + o.sway, hy + 7, 1.6, 1.6, L.sash);
 
-  p.c.save();
-  p.c.translate(nx + 1, ny);
-  p.c.rotate((q.lean * 0.4 + q.hd) * RAD);
-  L.head(p, o);
-  p.c.restore();
+  stamp(p, L, Math.round(nx * 1.1), Math.round(ny + q.hd), o);
 
-  const a = limb(p, sx + 1, sy + 1, q.s1, 18 * k, q.s2, 17 * k, arm, L.sleeve);
-  weapon(p, L, a[2], a[3], q.sw);
-  p.oval(L.skin, a[2], a[3], L.bones ? 3 : 4.5);
+  const elbow = reach(sx, sy + 0.5, q.s1, 7);
+  const hand = reach(...elbow, q.s2, 7);
+  p.limb(sx, sy + 0.5, ...elbow, arm + 0.4, arm, L.sleeve);
+  if (o.armed) weapon(p, L, ...hand, q.sw);
+  p.limb(...elbow, ...hand, arm, arm - 0.6, L.sleeve);
+  p.limb(...hand, ...hand, 2.8, 2.8, L.skin);
+  return hand;
 }
 
-const work = canvas(W, H);
-const wctx = work.getContext('2d', { willReadFrequently: true });
-
-/** Harden edges, light the side facing the lamp, shade the far side and add an outline. */
-function finish(light) {
-  const img = wctx.getImageData(0, 0, W, H);
-  const d = img.data;
-  const solid = new Uint8Array(W * H);
-  for (let i = 0; i < solid.length; i++) solid[i] = d[i * 4 + 3] > 120 ? 1 : 0;
-  const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : solid[y * W + x]);
-  const lit = rgb(light.color);
-  const tint = rgb(light.ambient ?? '#ffffff');
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const o = (y * W + x) * 4;
-      if (!solid[y * W + x]) {
-        const edge = at(x + 1, y) || at(x - 1, y) || at(x, y + 1) || at(x, y - 1);
-        d[o] = 20; d[o + 1] = 12; d[o + 2] = 32; d[o + 3] = edge ? 255 : 0;
-        continue;
-      }
-      d[o + 3] = 255;
-      const near = !at(x + light.x, y - 1);
-      const mid = !at(x + light.x * 3, y - 2);
-      const far = !at(x - light.x * 3, y + 1);
-      const l = near ? 0.6 : mid ? 0.22 : 0;
-      for (let n = 0; n < 3; n++) {
-        let v = d[o + n] * (0.55 + 0.45 * (tint[n] / 255));
-        if (far && !near) v *= 0.68;
-        d[o + n] = v + (lit[n] - v) * l;
-      }
-    }
-  }
-  wctx.putImageData(img, 0, 0);
+/** Render one pirate onto the shared sheet. */
+function render(id, pose, o, lit) {
+  const s = sheet();
+  body(new Plot(s.px, lit), LOOKS[id], pose, o);
+  s.ctx.putImageData(s.img, 0, 0);
+  return s.node;
 }
 
-const PLAIN = { x: 1, color: '#fff1c9' };
-
-/** Render one pirate onto the shared work canvas. */
-function render(id, pose, o, flip, light, scale = 1, oy = OY) {
-  wctx.setTransform(1, 0, 0, 1, 0, 0);
-  wctx.clearRect(0, 0, W, H);
-  wctx.setTransform(flip ? -scale : scale, 0, 0, scale, flip ? W - OX : OX, oy);
-  wctx.rotate(pose.roll * RAD);
-  body(new Pen(wctx), LOOKS[id], pose, o);
-  wctx.setTransform(1, 0, 0, 1, 0, 0);
-  finish(light);
-}
-
-/** An animated pirate on the stage. */
+/** An animated pirate on the stage, moving at twelve frames a second. */
 export class Fighter {
   /** Put a pirate on one side of the stage. */
-  constructor(id, side) {
-    Object.assign(this, { id, side, pose: { ...POSES.idle }, name: 'idle', until: 0, talk: 0, flash: 0, t: side * 1.7 });
+  constructor(id, side, x) {
+    Object.assign(this, { id, side, x, goal: x, speed: 0, pose: { ...POSES.idle }, name: 'idle', until: 0, talk: 0, armed: true, t: side * 1.7, due: 0 });
   }
 
-  /** Switch pose, optionally falling back to idle after some seconds. */
+  /** Switch pose, falling back to idle after some seconds. */
   act(name, seconds = Infinity) {
     this.name = name;
     this.until = seconds;
   }
 
-  /** Move joints towards the current pose. */
+  /** Move to a place on the stage over some seconds. */
+  go(x, seconds) {
+    this.goal = x;
+    this.speed = Math.abs(x - this.x) / seconds;
+  }
+
+  /** Step the animation. */
   update(dt) {
     this.t += dt;
     this.until -= dt;
     this.talk = Math.max(0, this.talk - dt);
-    this.flash = Math.max(0, this.flash - dt);
     if (this.until <= 0) this.act('idle');
-    const f = 1 - Math.exp(-dt * (this.name === 'ko' ? 7 : 16));
-    for (const k in this.pose) this.pose[k] += (POSES[this.name][k] - this.pose[k]) * f;
-  }
-
-  /** Draw with feet at x, y. */
-  draw(ctx, x, y, light) {
-    const flip = this.side === 1;
-    const o = {
-      t: this.t,
-      talk: this.talk > 0 && Math.sin(this.t * 24) > -0.2,
-      blink: this.t % 3.7 < 0.12 || this.name === 'ko',
-      hurt: this.name === 'hit' || this.name === 'ko',
-    };
-    const px = x + this.pose.dx * (flip ? -1 : 1);
-    ctx.fillStyle = 'rgba(8,4,20,.4)';
-    ctx.beginPath();
-    ctx.ellipse(px, y + 2, this.name === 'ko' ? 54 : 32, 5, 0, 0, 7);
-    ctx.fill();
-    render(this.id, this.pose, o, flip, light);
-    if (this.flash > 0) {
-      wctx.globalCompositeOperation = 'source-atop';
-      wctx.fillStyle = `rgba(255,255,255,${Math.min(0.85, this.flash * 7)})`;
-      wctx.fillRect(0, 0, W, H);
-      wctx.globalCompositeOperation = 'source-over';
+    this.due += dt;
+    while (this.due >= FRAME) {
+      this.due -= FRAME;
+      const left = this.goal - this.x;
+      this.x += Math.sign(left) * Math.min(Math.abs(left), this.speed * FRAME);
+      const name = this.name === 'walk' ? (Math.floor(this.t * 5) % 2 ? 'walkA' : 'walkB') : this.name;
+      for (const k in this.pose) this.pose[k] += (POSES[name][k] - this.pose[k]) * 0.62;
     }
-    ctx.drawImage(work, Math.round(px - (flip ? W - OX : OX)), Math.round(y + this.pose.dy - OY));
+  }
+
+  /** Draw with feet at height y, lit from the given side of the stage. */
+  draw(ctx, y, light = 1) {
+    const flip = this.side === 1;
+    const beat = Math.floor(this.t * 6) / 6;
+    const o = {
+      t: beat, armed: this.armed,
+      breath: Math.sin(beat * 2.6) > 0.3 ? 1 : 0,
+      sway: Math.round(Math.sin(beat * 2)),
+      talk: this.talk > 0 && Math.floor(this.t * 9) % 3 > 0,
+      shut: this.t % 3.7 < 0.14 || this.name === 'hit',
+    };
+    const x = Math.round(this.x + this.pose.dx * (flip ? -1 : 1));
+    ctx.fillStyle = 'rgba(0,0,12,.5)';
+    for (const [w, j] of [[11, -1], [15, 0], [15, 1], [11, 2]]) ctx.fillRect(x - w, y + j, w * 2, 1);
+    const art = render(this.id, this.pose, o, flip ? -light : light);
+    ctx.save();
+    ctx.translate(x, y - OY);
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(art, -OX, 0);
+    ctx.restore();
   }
 }
 
-/** Draw a head-and-shoulders portrait, filling the given canvas. */
-export function portrait(target, id, { flip = false, mood = 'idle', bg = '#2b2147' } = {}) {
+/** Draw a pirate standing in the middle of a canvas. */
+export function portrait(target, id, flip = false) {
   const ctx = target.getContext('2d');
-  const pose = { ...POSES.think, s1: -10, s2: 10, sw: 0, o1: -14, o2: 4, hd: 0, lean: 2 };
-  render(id, pose, { t: 1, talk: mood === 'talk', blink: false, hurt: mood === 'hurt' }, flip, PLAIN, 1.35, 235);
-  const box = bounds();
-  ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, target.width, target.height);
-  const cx = flip ? W - OX : OX;
-  ctx.drawImage(work, Math.round(cx - target.width / 2), box - 4, target.width, target.height, 0, 0, target.width, target.height);
-}
-
-/** Find the first row with anything drawn on it. */
-function bounds() {
-  const d = wctx.getImageData(0, 0, W, H).data;
-  for (let i = 3; i < d.length; i += 4) if (d[i]) return Math.floor(i / 4 / W);
-  return 0;
+  const art = render(id, POSES.stand, { t: 0, breath: 0, sway: 0, talk: false, shut: false, armed: true }, 1);
+  ctx.save();
+  if (flip) { ctx.translate(target.width, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(art, Math.round(target.width / 2) - OX, target.height - OY - 5);
+  ctx.restore();
 }

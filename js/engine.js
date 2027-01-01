@@ -1,8 +1,8 @@
 import { LINES, SUBJECTS } from './data/lines.js';
 import { pirate } from './data/pirates.js';
 
-export const ROUND_SECONDS = 99;
-export const WINS_NEEDED = 2;
+/** Steps back from the middle that lose the fight. */
+export const STEPS = 3;
 export const LEVELS = {
   deckhand: { name: 'Deckhand', ai: 0.3, seconds: 16, near: 0 },
   sailor: { name: 'Sailor', ai: 0.48, seconds: 12, near: 1 },
@@ -20,33 +20,18 @@ export function shuffle(list, rng) {
   return out;
 }
 
-/** Create one fighter's match state. */
-function fighter(id) {
-  const maxHp = 88 + pirate(id).grit * 8;
-  return { id, maxHp, hp: maxHp, meter: 0, wins: 0, combo: 0, used: [] };
-}
-
-/** One match between two pirates. Holds the rules only: no drawing, no timers. */
+/** One fight between two pirates. Holds the rules only: no drawing, no timers. */
 export class Match {
-  /** Set up a match. */
+  /** Set up a fight. `lead` is how many steps side 0 has pushed side 1 back from the middle. */
   constructor(a, b, { level = 'sailor', rng = Math.random, practice = false } = {}) {
     this.rng = rng;
     this.level = LEVELS[level];
     this.practice = practice;
-    this.sides = [fighter(a), fighter(b)];
+    this.sides = [a, b].map((id) => ({ id, meter: 0, used: [] }));
     this.heard = new Set();
-    this.round = 0;
-    this.attacker = rng() < 0.5 ? 0 : 1;
-    this.startRound();
-  }
-
-  /** Reset health and the clock for the next round. */
-  startRound() {
-    this.round++;
-    this.clock = ROUND_SECONDS;
+    this.lead = 0;
     this.exchange = null;
-    this.winner = null;
-    for (const s of this.sides) Object.assign(s, { hp: s.maxHp, combo: 0 });
+    this.attacker = rng() < 0.5 ? 0 : 1;
     this.dealInsults();
   }
 
@@ -101,58 +86,27 @@ export class Match {
     const winner = correct ? defender : attacker;
     const w = this.sides[winner];
     const l = this.sides[1 - winner];
-    w.combo++;
-    l.combo = 0;
-    let damage = 11 + pirate(w.id).bite * 1.5;
-    damage *= 1 + Math.min(w.combo - 1, 4) * 0.15;
-    if (ex.effect && !correct) damage *= ex.effect === 'broadside' ? 2 : 1.25;
-    damage = Math.round(damage);
-    l.hp = Math.max(0, l.hp - damage);
-    let chip = 0;
-    if (correct && ex.effect === 'riposte') {
-      chip = Math.min(8, w.hp - 1);
-      w.hp -= chip;
-    }
-    if (!correct && ex.effect === 'seconds') w.hp = Math.min(w.maxHp, w.hp + 20);
-    if (!correct && ex.effect === 'bleed') l.meter = Math.max(0, l.meter - 50);
-    w.meter = Math.min(100, w.meter + 16 + pirate(w.id).flair * 3);
-    l.meter = Math.min(100, l.meter + 9 + pirate(l.id).flair);
+    let steps = 1;
+    if (ex.effect === 'broadside' && !correct) steps = 2;
+    if (ex.effect === 'riposte' && correct) steps = 0;
+    const limit = this.practice ? STEPS - 1 : STEPS;
+    const before = this.lead;
+    this.lead = Math.max(-limit, Math.min(limit, this.lead + (winner ? -steps : steps)));
+    if (!correct && ex.effect === 'bleed') l.meter = 0;
+    else l.meter = Math.min(100, l.meter + 12 + pirate(l.id).flair * 2);
+    w.meter = Math.min(100, w.meter + 22 + pirate(w.id).flair * 4);
     this.heard.add(`${this.sides[attacker].id}:${ex.subject}`);
-    this.attacker = winner;
+    this.attacker = ex.effect === 'seconds' ? attacker : winner;
     this.exchange = null;
-    if (this.practice && l.hp === 0) l.hp = l.maxHp;
-    this.checkRound();
-    if (this.winner === null) this.dealInsults();
-    return { correct, winner, damage, chip, combo: w.combo, reply, subject: ex.subject, effect: ex.effect,
+    if (this.champion === null) this.dealInsults();
+    return { correct, winner, steps: Math.abs(this.lead - before), reply, subject: ex.subject, effect: ex.effect,
       answer: LINES[this.sides[defender].id][ex.subject][1] };
   }
 
-  /** Run the round clock down. Returns true when it expires. */
-  tick(seconds) {
-    if (this.practice || this.winner !== null) return false;
-    this.clock = Math.max(0, this.clock - seconds);
-    if (this.clock === 0) this.checkRound();
-    return this.clock === 0;
-  }
-
-  /** End the round on a knockout or when time is up. */
-  checkRound() {
-    const [a, b] = this.sides;
-    if (a.hp > 0 && b.hp > 0 && this.clock > 0) return;
-    const [x, y] = [a.hp / a.maxHp, b.hp / b.maxHp];
-    this.winner = x === y ? 'draw' : x > y ? 0 : 1;
-    if (this.winner === 'draw') {
-      if (this.round >= 4) this.winner = this.attacker;
-      else return;
-    }
-    this.sides[this.winner].wins++;
-    this.attacker = 1 - this.winner;
-  }
-
-  /** The index of the side that has won the match, or null. */
+  /** The index of the side that has won, or null while the fight goes on. */
   get champion() {
-    const i = this.sides.findIndex((s) => s.wins >= WINS_NEEDED);
-    return i < 0 ? null : i;
+    if (Math.abs(this.lead) < STEPS) return null;
+    return this.lead > 0 ? 0 : 1;
   }
 
   /** Choose an insult for the computer. */

@@ -1,7 +1,7 @@
 # Tongue and Cutlass
 
 A pirate fighting game for the browser where the insults do the damage. Pick one
-of ten pirates, trade insults and comebacks, and win two rounds out of three.
+of ten pirates, trade insults and comebacks, and drive your rival back three steps.
 
 ![A fight in progress: the player picks a pirate, throws an insult, and the two fighters trade blows as each comeback lands or misses](docs/walkthrough.gif)
 
@@ -23,20 +23,22 @@ straight from disk does not work, because browsers block JavaScript modules ther
 ## How it works
 
 - One pirate throws an insult. The other has a few seconds to pick the comeback that fits.
-- The right comeback wounds the attacker and wins the next insult. A wrong or late one
-  wounds the defender.
+- The right comeback drives the attacker back a step and wins the next insult. A wrong or
+  late one drives the defender back.
+- Where the pirates stand is the score. Three steps back from the middle loses the fight, and
+  every exchange won takes a step back again.
 - There are 16 subjects, such as ships, singing and courage. Each pirate has their own insult
   and comeback for every one, so what you learn as one pirate has to be recognised in
   another's words.
-- Winning several exchanges in a row adds damage. A full flair bar buys a signature move,
-  such as blotting out words or halving the time to answer.
+- Every exchange builds flair. Enough of it buys a signature move, such as blotting out words
+  or halving the time to answer.
 - The logbook records the insults you have heard and what beat them. It is stored in your browser.
 
 | Mode | What it is |
 |---|---|
 | Arcade | Nine rivals in a row, with the hardest last |
 | Two players | Take turns on one device |
-| Practice | Nobody is knocked out, and misses show the right comeback |
+| Practice | Nobody can be driven off, and misses show the right comeback |
 
 | Control | Keys |
 |---|---|
@@ -51,7 +53,7 @@ straight from disk does not work, because browsers block JavaScript modules ther
 |---|---|
 | `js/engine.js` | The rules, with no drawing or timers |
 | `js/data/` | Pirates and the phrasebook |
-| `js/art/` | Fighters and stages, drawn in code |
+| `js/art/` | Fighters and rooms, drawn in code. Each room is painted once, then reduced to a small dithered palette |
 | `js/audio.js` | Sound effects and generated tunes |
 | `js/main.js` | Screens, input and match flow |
 

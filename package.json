@@ -1,0 +1,8 @@
+{
+  "name": "tongue-and-cutlass",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tongue and Cutlass: a one-on-one fighting game where the insults do the damage",
+  "scripts": { "start": "node scripts/serve.mjs", "test": "node --test tests/*.test.mjs" }
+}

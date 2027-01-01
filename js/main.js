@@ -9,7 +9,7 @@ import { fx, mumble, playTune, setSound, unlock } from './audio.js';
 import { logInsult, persist, save } from './store.js';
 
 const $ = (id) => document.getElementById(id);
-const [view, speech, banner, panel, screen, pause] = ['view', 'speech', 'banner', 'panel', 'screen', 'pause'].map($);
+const [view, speech, banner, panel, screen, pause, pauseButton] = ['view', 'speech', 'banner', 'panel', 'screen', 'pause', 'pause-button'].map($);
 const ctx = view.getContext('2d');
 const REACH = 30;
 const STRIDE = 37;
@@ -36,6 +36,7 @@ function button(label, action, className = 'btn') {
 /** Show a screen over the stage and focus its first main control. */
 function show(node, focus = '.main, button') {
   screen.replaceChildren(...(node ? [node] : []));
+  if (node) panel.hidden = true;
   $('game').scrollTop = 0;
   node?.querySelector(focus)?.focus({ preventScroll: true });
 }
@@ -65,6 +66,7 @@ function clearFight() {
   const timers = world.timers;
   const choice = world.choice;
   Object.assign(world, { timers: [], choice: null, match: null, fighting: false, skip: null });
+  pauseButton.hidden = true;
   for (const t of timers) t.reject(new Quit());
   choice?.reject(new Quit());
   for (const n of [speech, banner, panel]) n.hidden = true;
@@ -199,7 +201,7 @@ async function say(side, text, act = 'talk') {
   f.act(act, act === 'talk' ? seconds : Infinity);
   f.talk = seconds * 0.75;
   speech.textContent = text;
-  speech.style.left = `${Math.max(25, Math.min(75, (f.goal / ROOM.w) * 100))}%`;
+  speech.style.setProperty('--at', `${(f.goal / ROOM.w) * 100}%`);
   speech.style.color = pirate(f.id).color;
   speech.classList.toggle('high', f.id === TRAINER.id);
   speech.hidden = false;
@@ -211,11 +213,12 @@ async function say(side, text, act = 'talk') {
 }
 
 /** Flash a large message. */
-async function announce(text, sub = '', seconds = 1.3) {
+async function announce(text, sub = '', seconds = 1.3, skippable = false) {
   banner.replaceChildren(text, ...(sub ? [el('small', {}, sub)] : []));
   banner.hidden = false;
-  await wait(seconds);
+  await wait(seconds, skippable);
   banner.hidden = true;
+  world.skip = null;
 }
 
 /** Cross swords, the winner driving the loser back to where the rules now put them. */
@@ -266,6 +269,7 @@ async function fight({ a, b, scene, note, humans, level, rung = 0, practice = fa
   show(null);
   world.match = m;
   world.fighting = true;
+  pauseButton.hidden = false;
   playTune(rung === PIRATES.length - 2 ? 'storm' : ROOM_TUNES[scene]);
   panel.replaceChildren();
   panel.hidden = false;
@@ -274,7 +278,8 @@ async function fight({ a, b, scene, note, humans, level, rung = 0, practice = fa
     f.go(spot(i, 0), 1.9);
     f.act('walk', 1.9);
   });
-  await announce(note, `${pirate(a).name} against ${pirate(b).name}`, 2.3);
+  await announce(note, `${pirate(a).name} against ${pirate(b).name}`, 2.3, true);
+  for (const f of world.fighters) { f.x = f.goal; f.act('idle'); }
   for (;;) {
     while (m.champion === null) await exchange(m, humans, rung);
     if (!practice) break;
@@ -285,6 +290,7 @@ async function fight({ a, b, scene, note, humans, level, rung = 0, practice = fa
   await say(won, pirate(m.sides[won].id).win, 'win');
   await say(1 - won, pirate(m.sides[1 - won].id).lose, 'yield');
   world.fighting = false;
+  pauseButton.hidden = true;
   return won;
 }
 
@@ -309,7 +315,8 @@ async function resetMachine(m) {
 /** Add a warning to a prompt when that side is one step from losing. */
 function prompt(m, side, text) {
   const back = side ? m.lead : -m.lead;
-  return back === STEPS - 1 ? `${text}. One more step back and you lose` : text;
+  if (back === STEPS - 1) return `${text}. One more step back and you lose`;
+  return m.exchange?.effect === 'broadside' && back === STEPS - 2 ? `${text}. Miss this and you lose` : text;
 }
 
 /** Play one insult and its comeback. */
@@ -519,6 +526,8 @@ function togglePause() {
   pause.replaceChildren(el('div', {}, el('h2', { id: 'pause-title' }, 'Paused'), button('Keep fighting', togglePause, 'btn main'), button('Leave fight', () => { togglePause(); title(); })));
   pause.showModal();
 }
+pauseButton.addEventListener('pointerdown', (e) => e.stopPropagation());
+pauseButton.addEventListener('click', togglePause);
 pause.addEventListener('cancel', (e) => { e.preventDefault(); togglePause(); });
 
 /** Move focus to the nearest control in a direction. */

@@ -27,7 +27,7 @@ const POSES = {
 /**
  * How each pirate is built and dressed.
  * Heads face right, one character per pixel, with the neck under column `neck`.
- * In every head: e is an eye, m the mouth and n the pixels that open when talking.
+ * In every head: e is an eye, v the white beside it, m the mouth and n the pixels that open when talking.
  */
 const LOOKS = {
   quill: {
@@ -41,15 +41,15 @@ const LOOKS = {
     wide: 8, skin: '#d09870', sleeve: '#2848a8', coat: '#2848a8', legs: '#e0d8c0', boots: '#201820', blade: 22, curve: 2, tails: 13, buttons: '#f0c850', belt: '#8a5a28', pitch: 210, neck: 7,
     inks: { h: '#c8d4e8', H: '#8898c0', k: '#182458', K: '#2c3c88', g: '#f0c850', b: '#58c8f8', B: '#2878c8' },
     head: [
-      '..bb...........', '.bBbb..........', '..bbkkkk.......', '...kkKKKkk.....', 'kkkKKKKKKKkkkk.', 'ggkkkkkkkkkkggg', '..hhhhsssss....', '.hhHhsswesw....',
-      'hhHhhssweswS...', 'hHh.hsssssSS...', 'hHh.hSsSsss....', 'hh..hSsssmm....', 'hH...SSssnn....', '.h...SSsS......'],
+      '..bb...........', '.bBbb..........', '..bbkkkk.......', '...kkKKKkk.....', 'kkkKKKKKKKkkkk.', 'ggkkkkkkkkkkggg', '..hhhhsssss....', '.hhHhssvesv....',
+      'hhHhhssvesvS...', 'hHh.hsssssSS...', 'hHh.hSsSsss....', 'hh..hSsssmm....', 'hH...SSssnn....', '.h...SSsS......'],
   },
   brisket: {
     wide: 13, skin: '#e89878', sleeve: '#e0d8c8', coat: '#e0d8c8', legs: '#3c5088', boots: '#3a2418', blade: 15, broad: true, belly: '#f8f4e8', bulk: 1, pitch: 130, neck: 6,
     inks: { w: '#f8f4e8', W: '#b8b8c8', o: '#c85020', O: '#8a3018' },
     head: [
       '...wwww.ww.....', '..wwwwwwwwW....', '..wwWwwwwWW....', '...wwwwwwW.....', '...wWwWwWW.....', '...WWWWWWW.....', '..sssssssss....', '..ssssOOsOO....',
-      '..Sssswesws....', '.SsssssssSSS...', '..sssoooooSS...', '..ssooooooooo..', '..Soooommooo.o.', '...ooOonnOo....', '....oooooo.....'],
+      '..Ssssvesvs....', '.SsssssssSSS...', '..sssoooooSS...', '..ssooooooooo..', '..Soooommooo.o.', '...ooOonnOo....', '....oooooo.....'],
   },
   leech: {
     wide: 7, skin: '#e0d0c0', sleeve: '#2c7868', coat: '#2c7868', legs: '#283850', boots: '#181820', blade: 19, teeth: true, tails: 16, buttons: '#c8f0d8', pitch: 290, neck: 6,
@@ -70,20 +70,20 @@ const LOOKS = {
     inks: { p: '#d03890', P: '#881c68', q: '#f878c0', g: '#f0c850', t: '#40e0c8', r: '#e04868' },
     head: [
       '....ppppp......', '..ppqqqppPP....', '.ppqqppPPppP...', '.pqppPPppppP...', '.pPPPppppgtg...', '..PpppppPPgP...', '...Pssssssss...', '.pPssssttstt...',
-      '.pP.sssweswe...', '.pg.ssssssSS...', 'pPgg.Ssssss....', 'pP.g.Ssssmm....', 'P....SSssnn....', '.....SSsS......'],
+      '.pP.sssvesve...', '.pg.ssssssSS...', 'pPgg.Ssssss....', 'pP.g.Ssssmm....', 'P....SSssnn....', '.....SSsS......'],
   },
   agnes: {
     wide: 12, skin: '#c87c50', sleeve: '#c87c50', coat: '#68748c', legs: '#4c3428', boots: '#201c20', blade: 21, broad: true, apron: '#7a4020', bulk: 1, pitch: 150, neck: 6,
     inks: { o: '#f06820', O: '#a83418', y: '#f8b838', k: '#302428', g: '#c89038', G: '#88d8e8', x: '#3a2020' },
     head: [
       '..o...oo...o...', '..oo.oyo..oo...', '.ooyooyyooyo...', '.oOyyoyyoyoo...', '.oOooyoooooo...', '.OkkkkgGgkgG...', '..OOssgggsgg...', '..Osssssssss...',
-      '..Ssssswesws...', '..SsssxsssSS...', '..Ssssssssss...', '..SSsssssmm....', '...SSssssnn....', '...SSSsss......'],
+      '..Sssssvesvs...', '..SsssxsssSS...', '..Ssssssssss...', '..SSsssssmm....', '...SSssssnn....', '...SSSsss......'],
   },
   vane: {
     wide: 7, skin: '#f0d8c8', sleeve: '#b83868', coat: '#b83868', legs: '#f0e8d8', boots: '#281820', blade: 24, tails: 15, cravat: true, buttons: '#f0c850', pitch: 225, neck: 6,
     inks: { w: '#f8f8ff', W: '#a8a8c8', k: '#281820', r: '#e89098', g: '#f0c850' },
     head: [
-      '....wwwww......', '...wwwWwww.....', '..wwWwwwwww....', '..wWwwwwWww....', '..wwwwWwwsss...', '.wwWwwwssssss..', '.wWWwwsskkskk..', '..wwWssswegeg..',
+      '....wwwww......', '...wwwWwww.....', '..wwWwwwwww....', '..wWwwwwWww....', '..wwwwWwwsss...', '.wwWwwwssssss..', '.wWWwwsskkskk..', '..wwWsssvegeg..',
       '.wwW.ssssssSSS.', '.wWWksssrssS...', 'kkww.Sssskkkk.k', '.k...Ssssmm.kk.', '......Sssnn....', '.....wwwww.....'],
   },
   otto: {
@@ -98,14 +98,14 @@ const LOOKS = {
     inks: { h: '#181428', H: '#3c3460', k: '#284838', K: '#3c6850', y: '#f0c850', p: '#f8f4e8', f: '#a05c40' },
     head: [
       '......kkk......', '....kkKKKkk....', '..kkKKKKKKKkk..', '.kKKKKKKKKKKKk.', 'kkKKKpppKKKKkkk', 'yykkkpppkkkkkyy', '..hhhhhhhhh....', '..hHhhssssyy...',
-      '..hhhsswesw....', '..hHhsssssSS...', '..hhhsfsfsSS...', '..hhhSsssmm....', '...hhSsssnn....', '.....SSsS......'],
+      '..hhhssvesv....', '..hHhsssssSS...', '..hhhsfsfsSS...', '..hhhSsssmm....', '...hhSsssnn....', '.....SSsS......'],
   },
   hester: {
     wide: 9, skin: '#e0b090', sleeve: '#788c50', coat: '#788c50', legs: '#605040', boots: '#2c6c3c', blade: 24, apron: '#d8c8a0', pitch: 215, neck: 6,
     inks: { s: '#e0b090', y: '#e0b850', Y: '#a87828', r: '#c83848', w: '#f8f8ff', W: '#a8a8c8', g: '#d8d8e8', l: '#58a048' },
     head: [
       '...............', '.....yyyy..l...', '....yyyyyyrr...', '...YyyyyyyYrl..', '...rrrrrrrrr...', 'yyyyyyyyyyyyyyy', '.YYYggggYYYYYY.', '.gg.gWgssss....',
-      'gWggggsweswe...', 'ggg.ggsssssS...', '.g..gSsssssS...', '....gSssSmm....', '.....SSssnn....', '.....SSsS......'],
+      'gWggggsvesve...', 'ggg.ggsssssS...', '.g..gSsssssS...', '....gSssSmm....', '.....SSssnn....', '.....SSsS......'],
   },
   marrow: {
     wide: 8, skin: '#d8d4b0', sleeve: '#28504c', coat: '#28504c', legs: '#d8d4b0', boots: '#281c20', blade: 21, curve: 3, tails: 15, ragged: true, ribs: true, bones: true, pitch: 110, neck: 7,
@@ -232,7 +232,7 @@ function stamp(p, L, x, y, o) {
       const c = row[i];
       if (c === '.' || c === ' ') continue;
       let hex = c === 's' ? skin[1] : c === 'S' ? skin[0] : L.inks[c];
-      if (c === 'w' && !L.inks.w) hex = o.shut ? skin[0] : '#f8f8f0';
+      if (c === 'v') hex = o.shut ? skin[0] : '#f8f8f0';
       if (c === 'e') hex = o.shut ? skin[0] : L.glow ?? (L.bones ? '#58ffa8' : L === LOOKS.fathom ? '#d8fff0' : '#101020');
       if (c === 'm') hex = o.talk ? '#50101c' : mix(L.skin, '#401018', 0.6);
       if (c === 'n') hex = o.talk ? (L.bones ? '#0c1414' : '#a83840') : skin[1];

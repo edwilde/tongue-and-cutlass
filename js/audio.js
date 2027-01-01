@@ -88,7 +88,11 @@ export function playTune(id) {
 /** Start the chosen tune from the top, fading out the one before. */
 function startTune() {
   clearInterval(timer);
-  music?.gain.setTargetAtTime(0, ac.currentTime, 0.08);
+  const old = music;
+  if (old) {
+    old.gain.setTargetAtTime(0, ac.currentTime, 0.08);
+    setTimeout(() => old.disconnect(), 1000);
+  }
   if (!song) return;
   music = ac.createGain();
   music.gain.value = 0.42;

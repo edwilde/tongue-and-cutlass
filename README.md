@@ -49,7 +49,7 @@ straight from disk does not work, because browsers block JavaScript modules ther
 | Choose | Mouse, touch, number keys, or arrows and Enter |
 | Signature move | S, before choosing an insult |
 | Skip speech | Space or click |
-| Pause | Escape |
+| Pause | Escape, or the Pause button |
 
 ## Code
 

@@ -237,6 +237,7 @@ function drinker(p, x, y, coat, hat, facing = 1) {
 export const SCENES = [
   {
     id: 'tavern', name: 'The Soggy Biscuit', light: 1, fire: true, colors: [...WOOD, ...AMBER, ...STONE, ...NIGHT.slice(2, 11), '#a82020', '#601018', '#287048', '#b87048', '#6a3820'],
+    /** Paint the still parts of The Soggy Biscuit. */
     build(p, r, f) {
       p.rect(p.fade(0, 0, W, 0, ['#3c2616', '#68442a', '#7a5432', '#4a2c18']), 0, 0, W, 104);
       for (let i = 0; i < 300; i++) { const [x, y] = [r() * W, 24 + r() * 78]; p.line(r() < 0.5 ? '#86603c' : '#48301e', 1, x, y, x + 3 + r() * 8, y + r() * 2 - 1); }
@@ -274,6 +275,7 @@ export const SCENES = [
       p.dusk(210, 84, 260, 0.9).poly('#601018', 0, 0, 26, 0, 20, 40, 9, 62, 0, 70);
       for (let i = 0; i < 6; i++) p.curve(i % 2 ? '#a82020' : '#28080c', 2, i * 5, 0, i * 4 + 2, 34, i * 1.5, 62 - i * 5);
     },
+    /** Animate the moving parts of The Soggy Biscuit. */
     live(p, t) {
       for (const [x, s] of [[319, 9], [333, 9], [326, 13]]) flame(p, x, 99, s, t);
       p.line('#08080e', 1, 192, 0, 192, 26).line('#08080e', 1, 192, 10, 168, 30).line('#08080e', 1, 192, 10, 216, 30);
@@ -283,6 +285,7 @@ export const SCENES = [
   },
   {
     id: 'harbour', name: 'Lantern Quay', light: 1, colors: [...NIGHT, ...AMBER, ...WOOD.slice(1, 7), '#f8f0c8', '#b0b0b8', '#282c58'],
+    /** Paint the still parts of Lantern Quay. */
     build(p, r) {
       p.blend(0, 0, W, 92, ['#02031a', '#080c48', '#14249a', '#2c4cc0']); stars(p, r, 150, 76); moon(p, 106, 24, 11);
       p.poly('#060a3c', 128, 88, 160, 66, 196, 56, 224, 34, 246, 30, 270, 46, 300, 50, 340, 64, W, 60, W, 90);
@@ -306,6 +309,7 @@ export const SCENES = [
       for (let i = 0; i < 9; i++) p.oval('#04062c', 346 + r() * 40, 136 + r() * 16, 10, 6);
       barrel(p, 356, 140, 1.15, -1); barrel(p, 376, 146, 1.25, -1); p.dusk(190, 84, 290, 0.85);
     },
+    /** Animate the moving parts of Lantern Quay. */
     live(p, t) {
       glints(p, t, 88, 102, ['#3c60d0', '#1c30a8'], 26); glints(p, t, 87, 102, ['#f8f0c8', '#80a8f0', '#f8f0c8'], 24, 106);
       twinkle(p, t, [[150, 12], [30, 18], [204, 20], [290, 14], [66, 8]]);
@@ -313,6 +317,7 @@ export const SCENES = [
   },
   {
     id: 'bridge', name: "Widow's Drop", light: -1, colors: [...NIGHT, ...ramp(8, '#020c14', '#0c3838', '#287858', '#80c070'), ...WOOD.slice(0, 8), ...ramp(5, '#401050', '#a02868', '#f07850', '#ffd080')],
+    /** Paint the still parts of Widow's Drop. */
     build(p, r) {
       p.blend(0, 0, W, 100, ['#0a0c48', '#401050', '#a02868', '#f07850', '#ffd080']).oval('#fff0b0', 226, 74, 12).glow('#f07850', 226, 74, 90, 0.6);
       p.poly('#601a5c', 60, 100, 100, 58, 130, 72, 170, 50, 206, 82, 250, 88, 290, 54, 340, 70, W, 50, W, 110, 60, 110);
@@ -338,6 +343,7 @@ export const SCENES = [
       leaves(p, r, 10, 148, 42, 12, ['#020610', '#04101c', '#0c3838'], 110); leaves(p, r, 372, 146, 44, 14, ['#020610', '#04101c', '#0c3838'], 110);
       p.dusk(200, 86, 270, 0.75);
     },
+    /** Animate the moving parts of Widow's Drop. */
     live(p, t) {
       const s = Math.floor(t * 12);
       for (let y = 52; y < 119; y++) for (let x = 0; x < 9; x++) { const k = (y - s + ((x * 5) % 7) * 3 + 6000) % 11; p.rect(k < 2 ? '#ffffff' : k < 6 ? '#80a8f0' : '#3c60d0', 318 + x, y, 1, 1); }
@@ -347,6 +353,7 @@ export const SCENES = [
   },
   {
     id: 'storm', name: 'Deck of the Ill Omen', light: -1, colors: [...ramp(11, '#02040a', '#0a1626', '#1c3448', '#3c6078', '#88b0b8', '#e0f0f0'), ...WOOD, ...AMBER.slice(3), ...STONE.slice(1)],
+    /** Paint the still parts of Deck of the Ill Omen. */
     build(p, r) {
       p.blend(0, 0, W, 104, ['#04080f', '#0c1a2a', '#1c3448', '#3c6078']);
       for (let i = 0; i < 70; i++) { const [x, y] = [r() * W, r() * 54]; p.oval(mix('#060c16', '#2a465a', r()), x, y, 18 + r() * 26, 4 + r() * 6).line('#4c7084', 0.7, x - 12, y - 4, x + 6, y - 5); }
@@ -374,6 +381,7 @@ export const SCENES = [
       for (let i = 0; i < 60; i++) p.rect('#3c6078', r() * W, 108 + r() * 42, 3 + r() * 9, 1);
       p.dusk(190, 90, 270, 0.75);
     },
+    /** Animate the moving parts of Deck of the Ill Omen. */
     live(p, t, still) {
       const z = t % 7.3;
       if (z < 0.3 && !still) { p.c.fillStyle = z < 0.1 || z > 0.2 ? 'rgba(224,240,240,.32)' : 'rgba(0,0,0,0)'; p.c.fillRect(0, 0, W, H); p.line('#ffffff', 1, 296, 0, 288, 18, 300, 30, 286, 48, 294, 58, 282, 78); }
@@ -383,6 +391,7 @@ export const SCENES = [
   },
   {
     id: 'lighthouse', name: 'Last Light', light: -1, colors: [...NIGHT, ...ramp(9, '#010a10', '#0a3038', '#1c6460', '#50b090', '#d0ffd0'), ...STONE, '#802838', '#401020'],
+    /** Paint the still parts of Last Light. */
     build(p, r) {
       p.blend(0, 0, W, 90, ['#01030f', '#060c38', '#0c2c58', '#1c6460']); stars(p, r, 170, 70); moon(p, 60, 22, 7, '#d8f0d8', '#1c6460');
       p.blend(0, 84, W, 24, ['#1c6460', '#0a3038', '#02101c']);
@@ -403,6 +412,7 @@ export const SCENES = [
       tree(p, r, 92, 108, -1.72, 24, 8, '#01040c', '#1c6460'); p.poly('#01040c', 82, 112, 88, 100, 97, 100, 106, 112);
       p.dusk(190, 84, 270, 0.8);
     },
+    /** Animate the moving parts of Last Light. */
     live(p, t) {
       const a = Math.PI - 0.36 + Math.sin(t * 0.5) * 0.3;
       const [lx, ly] = [313, 16];
@@ -418,6 +428,7 @@ export const SCENES = [
   },
   {
     id: 'graveyard', name: 'Graveyard of Ships', light: 1, colors: [...ramp(14, '#020608', '#0c2024', '#28483c', '#587850', '#98a868', '#e0e0a0'), ...WOOD.slice(0, 7), '#3c5c6c', '#1c3040'],
+    /** Paint the still parts of Graveyard of Ships. */
     build(p, r) {
       p.blend(0, 0, W, 104, ['#0a1a20', '#1c3c38', '#486848', '#98a868']); p.oval('#e8e8b0', 268, 50, 11).glow('#98a868', 268, 50, 80, 0.6);
       for (const [x, s, a, c, l] of [[60, 0.45, 0.2, '#3c5c48', '#486848'], [170, 0.38, -0.24, '#40624a', '#587850'], [330, 0.5, 0.16, '#34543f', '#486848']]) { p.c.save(); p.c.translate(x, 98); p.c.rotate(a); ship(p, 0, 0, s, c, l, c); p.c.restore(); }
@@ -442,6 +453,7 @@ export const SCENES = [
       p.poly('#28140c', 334, 148, 338, 134, 366, 134, 372, 148).oval('#68401e', 352, 134, 15, 5).rect('#b89040', 350, 136, 4, 4).line('#b89040', 1, 336, 140, 370, 140);
       p.dusk(200, 84, 270, 0.8, '#020608');
     },
+    /** Animate the moving parts of Graveyard of Ships. */
     live(p, t) {
       for (let i = 0; i < 7; i++) {
         const cx = ((t * (4 + i) + i * 73) % 500) - 60; const cy = 88 + ((i * 11) % 30);
@@ -453,6 +465,7 @@ export const SCENES = [
   },
   {
     id: 'market', name: 'Crooked Market', light: 1, colors: [...NIGHT, ...AMBER, '#a82830', '#601028', '#287048', '#c8b890', '#6a3820', '#282c58', '#282040'],
+    /** Paint the still parts of Crooked Market. */
     build(p, r) {
       p.blend(0, 0, W, 90, ['#02031a', '#080c48', '#14249a']); stars(p, r, 130, 60); moon(p, 214, 18, 7);
       for (const [x, w, h] of [[150, 20, 30], [172, 18, 36], [226, 20, 34], [206, 16, 26], [248, 22, 38]]) house(p, r, x, 96, w, h, '#0c1468');
@@ -470,6 +483,7 @@ export const SCENES = [
       p.line('#c8b890', 0.8, 54, 74, 40, 72).line('#c8b890', 0.8, 42, 74, 42, 82).oval('#a8a8b8', 42, 73, 2.6).oval('#180806', 42, 73, 1);
       p.poly('#fff0a0', 40, 82, 44, 82, 45, 88, 47, 93, 45, 97, 40, 97, 38, 93, 40, 88).rect('#a82830', 40, 80, 4, 2).rect('#f0a028', 44, 83, 2, 1).rect('#180806', 42, 83, 1, 1).line('#f0a028', 1, 41, 97, 40, 103).line('#f0a028', 1, 44, 97, 45, 103).line('#f0a028', 1, 39, 90, 36, 94);
     },
+    /** Animate the moving parts of Crooked Market. */
     live(p, t) {
       const c = ['#f0a028', '#a82830', '#fff0a0', '#287048'];
       for (const [a, b, y] of [[104, 200, 46], [200, 284, 46]]) {
@@ -481,6 +495,7 @@ export const SCENES = [
   },
   {
     id: 'ballroom', name: "The Governor's Ballroom", light: 1, fire: true, colors: [...ramp(9, '#08020e', '#280c34', '#58184c', '#982c50', '#e06058'), ...AMBER, ...STONE, '#e8e0e0', '#d89880', '#287048', ...NIGHT.slice(1, 11), ...WOOD.slice(3)],
+    /** Paint the still parts of The Governor's Ballroom. */
     build(p, r, f) {
       p.blend(0, 0, W, 102, ['#180828', '#3c1044', '#4c1448']);
       for (let j = 0; j < 9; j++) for (let x = (j % 2) * 7; x < W; x += 14) { const y = 14 + j * 9; p.poly('#682058', x, y - 3, x + 2.5, y, x, y + 3, x - 2.5, y).rect('#982c50', x, y - 1, 1, 1); }
@@ -514,6 +529,7 @@ export const SCENES = [
       for (let i = 0; i < 30; i++) { const y = 106 + r() * 44; const k = (y - 104) / 48; p.line(i % 2 ? '#b84058' : '#701c48', 1, 192 + (r() - 0.5) * (80 + k * 80), y, 192 + (r() - 0.5) * (80 + k * 80), y); }
       p.glow('#f09020', 192, 26, 130 * f, 0.4, 0.8).glow('#f0a028', 192, 130, 130 * f, 0.35, 0.3).dusk(192, 84, 270, 0.85, '#06000c');
     },
+    /** Animate the moving parts of The Governor's Ballroom. */
     live(p, t) {
       p.line('#c89050', 1, 192, 0, 192, 16).curve('#f0a028', 1, 164, 20, 192, 36, 220, 20).curve('#c89050', 1, 176, 18, 192, 28, 208, 18);
       for (const [x, y] of [[164, 19], [176, 17], [192, 15], [208, 17], [220, 19]]) { p.rect('#e8e0e0', x - 1, y - 3, 2, 4); flame(p, x, y - 3, 3, t); }
@@ -522,6 +538,7 @@ export const SCENES = [
   },
   {
     id: 'volcano', name: 'Cinder Hollow', light: -1, fire: true, colors: [...ramp(15, '#060206', '#280810', '#681414', '#c03010', '#f88018', '#ffe060', '#fffce0'), ...ramp(6, '#100c18', '#382838', '#705058')],
+    /** Paint the still parts of Cinder Hollow. */
     build(p, r, f) {
       p.blend(0, 0, W, 104, ['#0a0308', '#280810', '#681414', '#a02810']);
       for (let i = 0; i < 9; i++) rock(p, r, i * 48, 104, 36, 36 + ((i * 29) % 34), ['#1a080e', '#380e14', '#581414', '#c03010']);
@@ -539,6 +556,7 @@ export const SCENES = [
       for (const x of [118, 300]) p.glow('#f86010', x + 7, 96, 70 * f, 0.7);
       p.glow('#f85010', 192, 104, 220 * f, 0.5, 0.35).dusk(200, 90, 270, 0.75, '#060206');
     },
+    /** Animate the moving parts of Cinder Hollow. */
     live(p, t) {
       for (const [x, y, w] of [[118, 54, 11], [300, 44, 14]]) {
         const s = Math.floor(t * 10);
@@ -549,6 +567,7 @@ export const SCENES = [
   },
   {
     id: 'distillery', name: 'The Copper Kettle', light: -1, fire: true, colors: [...WOOD, ...ramp(8, '#200804', '#68240c', '#b85420', '#f09850', '#ffe0a8'), ...STONE, ...NIGHT.slice(2, 10), '#f0a028', '#287048'],
+    /** Paint the still parts of The Copper Kettle. */
     build(p, r, f) {
       p.rect('#14141c', 0, 0, W, 104);
       for (let j = 0, y = 0; y < 104; j++, y += 7) for (let x = -(j % 2) * 8; x < W; x += 16) p.rect(['#3c3a48', '#484658', '#302e3c', '#54505c'][Math.floor(r() * 4)], x, y, 15, 6).rect('#6a6878', x, y, 15, 1);
@@ -573,6 +592,7 @@ export const SCENES = [
       for (const x of [240, 248, 256, 263]) p.rect('#287048', x, 92, 4, 8).rect('#287048', x + 1, 88, 2, 4).rect('#c0e0a0', x, 93, 1, 4);
       p.dusk(190, 84, 265, 0.8);
     },
+    /** Animate the moving parts of The Copper Kettle. */
     live(p, t) {
       for (const x of [66, 190, 314]) for (const d of [-6, 0, 6]) flame(p, x + d, 109, 6, t + d);
       for (let i = 0; i < 15; i++) { const k = (t * 0.3 + i / 15) % 1; const [cx, cy, s] = [[98, 226, 345][i % 3] + Math.sin(i * 2 + k * 4) * 6, 16 - k * 22, 2 + k * 7]; for (let y = -s; y < s; y++) for (let x = -s; x < s; x++) if (x * x + y * y < s * s && (Math.round(cx + x) + Math.round(cy + y) * 2) % (k < 0.4 ? 3 : 5) === 0) p.rect('#a8a8b8', cx + x, cy + y, 1, 1); }
@@ -581,6 +601,7 @@ export const SCENES = [
   },
   {
     id: 'whalebone', name: 'Whalebone Cove', light: 1, colors: [...ramp(10, '#0c2870', '#1c68b8', '#40b0d8', '#a0e8e0', '#f8fff8'), ...ramp(9, '#4a2c28', '#98683c', '#e0b068', '#fff0b0'), ...LEAF.slice(1), ...ramp(6, '#50485c', '#a8a098', '#fffce8'), '#d84830'],
+    /** Paint the still parts of Whalebone Cove. */
     build(p, r) {
       p.blend(0, 0, W, 84, ['#1c58b0', '#3898d0', '#88d8e0', '#c8f0e0']);
       for (const [x, y, s] of [[56, 34, 1.1], [214, 20, 1.5], [330, 44, 0.9], [140, 52, 0.6]]) for (let i = 0; i < 26; i++) { const a = (r() - 0.5) * 60 * s; const h = (r() - 0.6) * 14 * s * (1 - Math.abs(a) / (40 * s)); p.oval(h > 0 ? '#90c8e0' : '#f8fff8', x + a, y + h, 7 * s, 4 * s); }
@@ -600,6 +621,7 @@ export const SCENES = [
       leaves(p, r, 8, 120, 24, 10, ['#0c3828', '#1c5838', '#287048', '#70b858'], 70); leaves(p, r, 366, 146, 30, 11, ['#0c3828', '#1c5838', '#287048', '#70b858'], 90);
       p.line('#98683c', 1, 214, 142, 214, 142).oval('#f8fff8', 250, 137, 3, 1.6).oval('#fffce8', 90, 144, 2.4, 1.6);
     },
+    /** Animate the moving parts of Whalebone Cove. */
     live(p, t) {
       glints(p, t, 84, 98, ['#a0e8e0', '#f8fff8', '#40b0d8'], 44);
       const s = Math.round(Math.sin(t * 0.8) * 2);
@@ -615,6 +637,7 @@ export const SCENES = [
   },
   {
     id: 'beach', name: 'Driftwood Fire', light: 1, fire: true, colors: [...NIGHT, ...AMBER, ...ramp(8, '#100818', '#382850', '#786080', '#d0a088'), ...WOOD.slice(1, 7), '#a8a8c8'],
+    /** Paint the still parts of Driftwood Fire. */
     build(p, r, f) {
       p.blend(0, 0, W, 88, ['#02020f', '#080a40', '#1c1878', '#3c40a8']);
       for (let i = 0; i < 900; i++) { const k = r(); const d = (r() + r() + r() - 1.5) * 26; p.rect(['#3c60d0', '#1c30a8', '#1c30a8', '#80a8f0'][Math.floor(r() * 4)], 70 + k * 270 + d * 0.5, 84 - k * 92 + d, 1, 1); }
@@ -634,6 +657,7 @@ export const SCENES = [
       p.line('#a85010', 2, 92, 133, 106, 139).line('#a85010', 2, 106, 133, 92, 139);
       p.glow('#f08018', 192, 108, 150 * f, 0.75, 0.42).glow('#f0a028', 192, 104, 46 * f, 0.6).dusk(192, 88, 270, 0.8);
     },
+    /** Animate the moving parts of Driftwood Fire. */
     live(p, t) {
       glints(p, t, 88, 100, ['#3c60d0', '#1c30a8'], 30); twinkle(p, t, [[100, 12], [220, 8], [300, 22], [40, 30]]);
       for (const [x, s] of [[185, 9], [199, 9], [192, 14]]) flame(p, x, 111, s, t);
@@ -642,6 +666,7 @@ export const SCENES = [
   },
   {
     id: 'loft', name: 'The School of Hard Words', light: -1, fire: true, colors: [...WOOD, ...AMBER, ...STONE, ...NIGHT.slice(1, 11), '#a82020', '#601018', '#284838', '#48705c', '#e8e0c8', '#b0a080'],
+    /** Paint the still parts of The School of Hard Words. */
     build(p, r, f) {
       for (let i = 0; i < 25; i++) { const x = i * 16; p.rect(['#50321c', '#5a3a22', '#482c18'][Math.floor(r() * 3)], x, 0, 16, 104).rect('#1c0f0a', x, 0, 1, 104); for (let j = 0; j < 7; j++) { const y = r() * 100; p.line(r() < 0.5 ? '#6e4a2c' : '#38200f', 1, x + 3 + r() * 10, y, x + 3 + r() * 10, y + 8 + r() * 14); } }
       p.poly('#120a08', 0, 0, W, 0, W, 12, 192, 2, 0, 12);
@@ -672,6 +697,7 @@ export const SCENES = [
       barrel(p, 8, 138, 1.25, 1); barrel(p, 376, 142, 1.3, -1);
       for (const [x, a] of [[2, -0.3], [8, 0.1], [13, 0.35]]) p.line('#a8a8b8', 1, 8 + (x - 8) * 0.5, 110, x + a * 20, 92).rect('#f0a028', x + a * 20 - 1, 91, 3, 2);
     },
+    /** Animate the moving parts of The School of Hard Words. */
     live(p, t) { specks(p, t, 8, ['#a85010', '#8a5428'], 0.03, 40, 110, 110, 280); },
   },
 ];

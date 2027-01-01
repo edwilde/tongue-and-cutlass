@@ -28,10 +28,12 @@ h2 { font-size: var(--large); }
 p { line-height: 1.3; }
 
 /* Fight */
-#speech { position: absolute; bottom: 50%; width: 48%; translate: -50% 0; font-size: 2.4em; line-height: 1.1; text-align: center; font-weight: 600; text-wrap: balance; text-shadow: var(--outline); }
+#speech { position: absolute; bottom: 50%; left: clamp(25%, var(--at, 50%), 75%); width: 48%; translate: -50% 0; font-size: 2.4em; line-height: 1.1; text-align: center; font-weight: 600; text-wrap: balance; text-shadow: var(--outline); }
 #speech.high { bottom: 71.5%; }
 #banner { position: absolute; inset: 14% 0 auto; text-align: center; font-size: 5em; font-weight: 700; line-height: 1; color: #fff; text-shadow: var(--outline); }
 #banner small { display: block; font-size: .5em; font-weight: 600; color: var(--gold); margin-top: .4em; text-shadow: var(--outline); }
+
+#pause-button { position: absolute; top: 0; right: 0; min-width: 44px; min-height: 44px; padding: .4em 1em; color: var(--bone); text-align: right; text-shadow: var(--outline); }
 
 #panel { position: absolute; inset: auto 0 0; height: 29.63%; background: var(--night); padding: .8em 2em; display: flex; flex-direction: column; gap: .5em; }
 #panel > p { font-size: var(--body); color: var(--bone); }
@@ -48,7 +50,7 @@ p { line-height: 1.3; }
 .choice small { font-size: .75em; margin-left: auto; color: var(--dim); white-space: nowrap; }
 .choice kbd { font: inherit; flex: none; width: .8em; }
 @media (hover: hover) { .choice:hover { color: var(--gold); } }
-.choice:focus-visible { color: var(--gold); outline: none; background: var(--plank); }
+.choice:focus-visible { color: var(--gold); outline: .1em solid var(--gold); outline-offset: -.1em; background: var(--plank); }
 .choice.murk span { filter: blur(.3em); }
 .choice.unseen { visibility: hidden; }
 .choice .ink { background: var(--edge); color: var(--edge); }
@@ -112,7 +114,7 @@ legend { float: left; font-size: var(--small); color: var(--dim); }
   body { place-items: start stretch; }
   #game { width: 100vw; height: 100dvh; aspect-ratio: auto; font-size: 1.9vw; overflow-y: auto; }
   #arena { font-size: 1vw; }
-  #speech { font-size: 3.5em; width: 66%; }
+  #speech { font-size: 3.5em; width: 66%; left: clamp(34%, var(--at, 50%), 66%); }
   #speech.high { bottom: 60%; }
   #screen h1 { font-size: 4.6em; }
   #panel { inset: 39.58vw 0 0; height: auto; padding: 1.4em 2em 2em; gap: 1em; }

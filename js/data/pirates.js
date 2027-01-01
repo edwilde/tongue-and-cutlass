@@ -1,0 +1,36 @@
+/** The roster. Stats run from 1 to 5; `special` names an effect in engine.js. */
+export const PIRATES = [
+  { id: 'quill', name: 'Pepper Quill', job: 'Runaway law clerk', color: '#ffd166', home: 'market', grit: 3, bite: 3, nerve: 4, flair: 3,
+    special: { id: 'fineprint', name: 'Fine Print', text: 'Six comebacks to read instead of four' },
+    win: 'Judgment for the plaintiff. Costs to be paid in hats.', lose: 'I shall appeal this.' },
+  { id: 'gale', name: 'Morwenna Gale', job: 'Storm captain', color: '#7fd8ff', home: 'storm', grit: 4, bite: 4, nerve: 2, flair: 3,
+    special: { id: 'squall', name: 'Sudden Squall', text: 'Half the time to answer' },
+    win: 'Fair winds. You will need them to get home.', lose: 'A change in the weather. That is all.' },
+  { id: 'brisket', name: 'Barnaby Brisket', job: "Ship's cook", color: '#ffb088', home: 'tavern', grit: 5, bite: 3, nerve: 2, flair: 2,
+    special: { id: 'seconds', name: 'Second Helping', text: 'Heals Brisket if it lands' },
+    win: 'Served cold, with a side of humble pie.', lose: 'I have been tenderised.' },
+  { id: 'leech', name: 'Dr Septima Leech', job: "Ship's surgeon", color: '#b8f2c0', home: 'distillery', grit: 2, bite: 4, nerve: 4, flair: 3,
+    special: { id: 'bleed', name: 'Bloodletting', text: "Drains the rival's flair as well" },
+    win: 'The operation was a success. For me.', lose: 'Physician, heal thyself. Quickly.' },
+  { id: 'fathom', name: 'Tobias Fathom', job: 'Deep-sea salvager', color: '#f2c14e', home: 'graveyard', grit: 5, bite: 4, nerve: 1, flair: 2,
+    special: { id: 'murk', name: 'Murky Water', text: 'Comebacks stay blurred at first' },
+    win: 'Down you go, lad. Mind the eels.', lose: 'I seem to have sprung a leak.' },
+  { id: 'zephyrine', name: 'Madame Zephyrine', job: 'Fortune teller', color: '#e6a8ff', home: 'bridge', grit: 2, bite: 3, nerve: 5, flair: 4,
+    special: { id: 'shuffle', name: 'Shuffled Fate', text: 'Comebacks change places halfway' },
+    win: 'I would say I told you so, but I told you so.', lose: 'I saw this coming. I had hoped to be wrong.' },
+  { id: 'agnes', name: 'Iron Agnes', job: 'Gunsmith', color: '#ff8f70', home: 'volcano', grit: 4, bite: 5, nerve: 2, flair: 1,
+    special: { id: 'broadside', name: 'Broadside', text: 'Double damage' },
+    win: 'That is you hammered flat, love.', lose: 'Misfire. Give me a minute.' },
+  { id: 'vane', name: 'Count Lazlo Vane', job: 'Ruined nobleman', color: '#f4a6c0', home: 'ballroom', grit: 2, bite: 5, nerve: 3, flair: 3,
+    special: { id: 'riposte', name: 'Backhanded Compliment', text: 'Stings a little even when answered' },
+    win: 'Do see yourself out. The servants have all left.', lose: 'This never happened. I have people for that.' },
+  { id: 'otto', name: 'Eight-Arm Otto', job: 'Octopus of fortune', color: '#ffa4e0', home: 'whalebone', grit: 3, bite: 3, nerve: 3, flair: 5,
+    special: { id: 'ink', name: 'Ink Cloud', text: 'Words are blotted out of every comeback' },
+    win: 'I would clap, but we would be here all night.', lose: 'Two hearts broken. One to go.' },
+  { id: 'marrow', name: 'Jack Marrow', job: 'Dead since last century', color: '#9dffce', home: 'lighthouse', grit: 4, bite: 4, nerve: 4, flair: 4,
+    special: { id: 'dread', name: 'Dead Silence', text: 'Comebacks appear one at a time' },
+    win: 'Welcome aboard. The hours are long.', lose: 'You cannot be serious. I was already dead.' },
+];
+
+/** Find a pirate by id. */
+export const pirate = (id) => PIRATES.find((p) => p.id === id);

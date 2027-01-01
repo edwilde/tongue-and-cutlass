@@ -1,7 +1,8 @@
+import { makeBand } from './band.js';
+import { TUNES, playBar } from './data/tunes.js';
 import { save } from './store.js';
 
-let ac, master, music, timer, song, step, nextAt;
-const SCALE = [0, 2, 3, 5, 7, 9, 10];
+let ac, master, music, band, timer, song, bar, nextAt;
 
 /** Start the audio context. Must be called from a user gesture. */
 export function unlock() {
@@ -10,10 +11,7 @@ export function unlock() {
     master = ac.createGain();
     master.gain.value = save.sound ? 0.5 : 0;
     master.connect(ac.destination);
-    music = ac.createGain();
-    music.gain.value = 0.32;
-    music.connect(master);
-    if (song) playTune(song.seed, song.tense);
+    startTune();
   }
   if (ac.state === 'suspended') ac.resume();
 }
@@ -80,42 +78,34 @@ export function mumble(pitch, text) {
   }
 }
 
-/** Build a small seeded random source. */
-function seeded(seed) {
-  let s = seed * 7919 + 13;
-  return () => ((s = (s * 16807) % 2147483647) / 2147483647);
+/** Choose the tune to play. One that is already playing carries on. */
+export function playTune(id) {
+  if (song === TUNES[id]) return;
+  song = TUNES[id];
+  if (ac) startTune();
 }
 
-/** Compose and loop a tune. Each seed gives its own melody, key and bass line. */
-export function playTune(seed, tense = false) {
+/** Start the chosen tune from the top, fading out the one before. */
+function startTune() {
   clearInterval(timer);
-  const r = seeded(seed + 3);
-  const chords = [[0, 3, 4, 0], [0, 5, 3, 4], [0, 6, 5, 4], [0, 2, 3, 4]][Math.floor(r() * 4)];
-  const phrase = (c) => Array.from({ length: 12 }, (_, i) => (i % 3 && r() < 0.45 ? null : c + [0, 2, 4, 1, 7, 5][Math.floor(r() * 6)]));
-  const a = chords.map(phrase);
-  const b = chords.map(phrase);
-  song = { seed, tense, root: 48 + Math.floor(r() * 7), chords, bars: [...a, ...a, ...b, ...a], beat: (tense ? 0.125 : 0.155) + r() * 0.015 };
-  if (!ac) return;
-  step = 0;
-  nextAt = ac.currentTime + 0.1;
-  timer = setInterval(schedule, 60);
+  music?.gain.setTargetAtTime(0, ac.currentTime, 0.08);
+  if (!song) return;
+  music = ac.createGain();
+  music.gain.value = 0.42;
+  music.connect(master);
+  band = makeBand(ac, music);
+  bar = 0;
+  nextAt = ac.currentTime + 0.15;
+  timer = setInterval(schedule, 200);
+  schedule();
 }
 
-/** Queue the notes that fall due in the next moment. */
+/** Queue each bar shortly before it is due. */
 function schedule() {
   if (nextAt < ac.currentTime) nextAt = ac.currentTime + 0.05;
-  const hz = (deg, oct) => 440 * 2 ** ((song.root + oct * 12 + SCALE[((deg % 7) + 7) % 7] + 12 * Math.floor(deg / 7) - 69) / 12);
-  while (nextAt < ac.currentTime + 0.25) {
-    const i = step % 12;
-    const bar = Math.floor(step / 12) % song.bars.length;
-    const c = song.chords[bar % 4];
-    const n = song.bars[bar][i];
-    if (n !== null) note(hz(n, 1), nextAt, song.beat * 1.7, 'square', 0.13);
-    if (i % 6 === 0) note(hz(c, -1), nextAt, song.beat * 2.6, 'triangle', 0.6);
-    if (i % 6 === 3) note(hz(c + 4, -1), nextAt, song.beat * 1.6, 'triangle', 0.4);
-    if (i % 3 === 2) [0, 2, 4].forEach((d) => note(hz(c + d, 0), nextAt, song.beat * 0.9, 'sawtooth', 0.045));
-    if (i % 3 === 0) noise(nextAt, 0.05, i % 6 ? 3400 : 160, i % 6 ? 0.35 : 1.1, music);
-    nextAt += song.beat;
-    step++;
+  while (nextAt < ac.currentTime + 0.6) {
+    for (const event of playBar(song, bar)) band.play(song, event, nextAt);
+    nextAt += 240 / song.bpm;
+    bar++;
   }
 }

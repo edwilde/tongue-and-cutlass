@@ -1,3 +1,4 @@
+import { ROOM_TUNES } from './data/tunes.js';
 import { PIRATES, TRAINER, pirate } from './data/pirates.js';
 import { LINES, SUBJECTS } from './data/lines.js';
 import { LEVELS, Match, STEPS, ladder, shuffle } from './engine.js';
@@ -265,7 +266,7 @@ async function fight({ a, b, scene, note, humans, level, rung = 0, practice = fa
   show(null);
   world.match = m;
   world.fighting = true;
-  playTune(SCENES.findIndex((s) => s.id === scene) + 1, rung === PIRATES.length - 2);
+  playTune(rung === PIRATES.length - 2 ? 'storm' : ROOM_TUNES[scene]);
   panel.replaceChildren();
   panel.hidden = false;
   world.fighters.forEach((f, i) => {
@@ -426,7 +427,7 @@ function title() {
   clearFight();
   const [a, b] = shuffle(PIRATES, Math.random);
   cast(shuffle(SCENES, Math.random)[0].id, a.id, b.id);
-  playTune(0);
+  playTune('title');
   const sound = button(save.sound ? 'Sound: on' : 'Sound: off', () => { setSound(!save.sound); persist(); sound.textContent = save.sound ? 'Sound: on' : 'Sound: off'; });
   verbs([button('Arcade', () => select('arcade')), button('Two players', () => select('duel')), button('Practice', () => select('practice')),
     button('Logbook', () => logbook('quill')), button('How to play', howTo), sound]);

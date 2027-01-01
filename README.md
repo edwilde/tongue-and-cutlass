@@ -11,7 +11,9 @@ all 416 insults and comebacks were made for it.
 
 ## Play
 
-Needs Node 20 or later. There is nothing to install or build.
+Play it in a browser at <https://edwilde.github.io/tongue-and-cutlass/>.
+
+To run it locally you need Node 20 or later, with nothing to install or build.
 
 ```bash
 npm start
@@ -56,7 +58,9 @@ straight from disk does not work, because browsers block JavaScript modules ther
 | `js/engine.js` | The rules, with no drawing or timers |
 | `js/data/` | Pirates and the phrasebook |
 | `js/art/` | Fighters and rooms, drawn in code. Each room is painted once, then reduced to a small dithered palette |
-| `js/audio.js` | Sound effects and generated tunes |
+| `js/data/tunes.js` | Five reggae tunes: melodies, chords, bass riffs and drum patterns |
+| `js/band.js` | The instruments that play them |
+| `js/audio.js` | Sound effects and the music player |
 | `js/main.js` | Screens, input and match flow |
 
 Run the tests with `npm test`.
@@ -66,7 +70,7 @@ To add a pirate, add an entry to `js/data/pirates.js`, 16 insult and comeback pa
 
 ## Publish
 
-The site is static, so GitHub Pages can serve it from the root of `main` without a workflow.
+The site is static. GitHub Pages serves it from the root of `main` without a workflow, so merging to `main` publishes it.
 
 ## Credits
 

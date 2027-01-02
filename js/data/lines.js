@@ -157,7 +157,7 @@ export const LINES = {
     threat: ['I will load you into my biggest cannon and fire you at the moon.', 'I have been threatened by bigger guns than you, and I melted them down.'],
   },
   kitty: {
-    blade: ['I have coughed up hairballs with a better edge than that sword.', 'It is only a little scratch, sugar. I never stop at one.'],
+    blade: ['I have coughed up hairballs with a better edge than that sword.', 'It is sharper than my claws, sugar, and I never stop at one scratch.'],
     smell: ['I have climbed out of fish barrels smelling sweeter than you.', 'I wash eleven times a day, sugar. Whatever you can smell is you.'],
     ship: ['I hate water, and I would still rather swim than board your ship.', 'My ship slipped past yours last night, sugar. Yours was busy sinking.'],
     face: ['I have nine lives, and looking at you just cost me one.', 'I stole that mirror this morning, sugar. You are looking at yourself.'],

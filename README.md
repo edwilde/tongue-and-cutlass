@@ -72,6 +72,10 @@ To add a pirate, add an entry to `js/data/pirates.js`, 16 insult and comeback pa
 
 The site is static. GitHub Pages serves it from the root of `main` without a workflow, so merging to `main` publishes it.
 
+The picture shown when the link is shared is `docs/share-card.png`. To change it, run
+`npm start`, edit `docs/share-card.html`, and take a 1200 by 630 screenshot of
+<http://localhost:8017/docs/share-card.html>.
+
 ## Credits
 
 The typeface is [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans), used under the

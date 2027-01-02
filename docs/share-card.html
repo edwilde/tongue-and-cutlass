@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Share image for Tongue and Cutlass</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  /* The stage is drawn at exactly five screen pixels to one game pixel. */
+  body { display: block; }
+  #card { position: relative; width: 1200px; height: 630px; overflow: hidden; }
+  #card canvas { width: 1200px; height: 630px; display: block; image-rendering: pixelated; }
+  #screen { font-size: 17.5px; }
+  #screen h1 { inset: 34px 0 auto; white-space: nowrap; }
+  #card p { position: absolute; left: 60px; width: 640px; top: 178px; font-size: 50px; line-height: 1.1; font-weight: 600; text-align: center; text-wrap: balance; text-shadow: var(--outline); }
+</style>
+</head>
+<body>
+<div id="card">
+  <canvas width="240" height="126"></canvas>
+  <div id="screen"><h1>Tongue and Cutlass</h1></div>
+  <p></p>
+</div>
+<script type="module">
+import { Fighter } from '../js/art/fighter.js';
+import { ROOM, drawScene } from '../js/art/scenes.js';
+import { LINES } from '../js/data/lines.js';
+import { pirate } from '../js/data/pirates.js';
+
+const ctx = document.querySelector('canvas').getContext('2d');
+ctx.translate(-72, -22);
+const { light } = drawScene(ctx, 'harbour', 2, true);
+for (const [id, side, x, pose] of [['leech', 0, 158, 'high'], ['otto', 1, 226, 'guard']]) {
+  const f = new Fighter(id, side, x);
+  f.act(pose);
+  for (let i = 0; i < 20; i++) f.update(0.1);
+  f.draw(ctx, ROOM.floor, light);
+}
+const line = document.querySelector('p');
+line.textContent = LINES.leech.brains[0];
+line.style.color = pirate('leech').color;
+</script>
+</body>
+</html>

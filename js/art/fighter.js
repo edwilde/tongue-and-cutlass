@@ -136,19 +136,12 @@ function tones(hex) {
   return shades.get(hex);
 }
 
-const sheet = canvasOnce();
-/** Hold the shared sprite canvas, made on first use. */
-function canvasOnce() {
-  let c = null;
-  return () => {
-    if (!c) {
-      const node = canvas(W, H);
-      const ctx = node.getContext('2d');
-      const img = ctx.createImageData(W, H);
-      c = { node, ctx, img, px: new Uint32Array(img.data.buffer) };
-    }
-    return c;
-  };
+/** Make a blank sprite canvas and its pixels. Every sprite needs its own: Safari copies canvases late, so a shared one shows the wrong pirate. */
+function blankSheet() {
+  const node = canvas(W, H);
+  const ctx = node.getContext('2d');
+  const img = ctx.createImageData(W, H);
+  return { node, ctx, img, px: new Uint32Array(img.data.buffer) };
 }
 
 /** Plots hard-edged, three-tone shapes. The light comes from `lit`: 1 in front, -1 behind. */
@@ -408,9 +401,8 @@ function machine(p, q, o) {
   for (const j of [[8 + top * 0.8, -33], elbow, hand]) p.limb(...j, ...j, 3.4, 3.4, iron);
 }
 
-/** Render one pirate onto the shared sheet. */
-function render(id, pose, o, lit) {
-  const s = sheet();
+/** Render one pirate onto a sprite sheet. */
+function render(s, id, pose, o, lit) {
   const plot = new Plot(s.px, lit);
   if (LOOKS[id]) body(plot, LOOKS[id], pose, o);
   else machine(plot, pose, o);
@@ -468,7 +460,8 @@ export class Fighter {
     ctx.fillStyle = 'rgba(0,0,12,.5)';
     const wide = LOOKS[this.id] ? 0 : 7;
     for (const [w, j] of [[11 + wide, -1], [15 + wide, 0], [15 + wide, 1], [11 + wide, 2]]) ctx.fillRect(x - w, y + j, w * 2, 1);
-    const art = render(this.id, this.pose, o, flip ? -light : light);
+    this.sheet ??= blankSheet();
+    const art = render(this.sheet, this.id, this.pose, o, flip ? -light : light);
     ctx.save();
     ctx.translate(x, y - OY);
     if (flip) ctx.scale(-1, 1);
@@ -480,7 +473,7 @@ export class Fighter {
 /** Draw a pirate standing in the middle of a canvas. */
 export function portrait(target, id, flip = false) {
   const ctx = target.getContext('2d');
-  const art = render(id, POSES.stand, { t: 0, breath: 0, sway: 0, talk: false, shut: false, armed: true }, 1);
+  const art = render(blankSheet(), id, POSES.stand, { t: 0, breath: 0, sway: 0, talk: false, shut: false, armed: true }, 1);
   ctx.save();
   if (flip) { ctx.translate(target.width, 0); ctx.scale(-1, 1); }
   ctx.drawImage(art, Math.round(target.width / 2) - OX, target.height - OY - 5);

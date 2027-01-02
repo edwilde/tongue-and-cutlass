@@ -76,6 +76,9 @@ The picture shown when the link is shared is `docs/share-card.png`. To change it
 `npm start`, edit `docs/share-card.html`, and take a 1200 by 630 screenshot of
 <http://localhost:8017/docs/share-card.html>.
 
+To record the walkthrough again, run `npm start`, then `node scripts/record-walkthrough.mjs`. It
+needs ffmpeg and Playwright with Chromium.
+
 ## Credits
 
 The typeface is [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans), used under the

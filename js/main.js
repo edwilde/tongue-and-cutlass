@@ -9,7 +9,7 @@ import { fx, mumble, playTune, setSound, unlock } from './audio.js';
 import { logInsult, persist, save } from './store.js';
 
 const $ = (id) => document.getElementById(id);
-const [view, speech, banner, panel, screen, pause, pauseButton] = ['view', 'speech', 'banner', 'panel', 'screen', 'pause', 'pause-button'].map($);
+const [view, speech, banner, effect, panel, screen, pause, pauseButton] = ['view', 'speech', 'banner', 'effect', 'panel', 'screen', 'pause', 'pause-button'].map($);
 const ctx = view.getContext('2d');
 const REACH = 30;
 const STRIDE = 37;
@@ -69,7 +69,7 @@ function clearFight() {
   pauseButton.hidden = true;
   for (const t of timers) t.reject(new Quit());
   choice?.reject(new Quit());
-  for (const n of [speech, banner, panel]) n.hidden = true;
+  for (const n of [speech, banner, effect, panel]) n.hidden = true;
 }
 
 // ---- Frame loop ----
@@ -142,9 +142,10 @@ function choose({ title, options, seconds, effect = null, special = null, stock 
     });
     c.fill = el('i');
     c.time = el('div', { className: 'time' }, c.fill);
-    const toggle = special && el('button', { type: 'button', className: 'signature', title: special.text, attrs: { 'aria-pressed': 'false' }, onclick: () => {
+    const toggle = special && el('button', { type: 'button', className: 'signature', attrs: { 'aria-pressed': 'false', 'aria-describedby': 'effect' }, onclick: () => {
       c.special = !c.special;
       toggle.setAttribute('aria-pressed', String(c.special));
+      explain(c.special ? special : null);
       fx(c.special ? 'special' : 'move');
     } }, `S: ${special.name}`);
     c.toggle = toggle;
@@ -219,6 +220,12 @@ async function announce(text, sub = '', seconds = 1.3, skippable = false) {
   await wait(seconds, skippable);
   banner.hidden = true;
   world.skip = null;
+}
+
+/** Keep a signature move's name and effect on show, or clear it. */
+function explain(special) {
+  effect.hidden = !special;
+  if (special) effect.replaceChildren(el('b', {}, special.name), ` ${special.text}`);
 }
 
 /** Cross swords, the winner driving the loser back to where the rules now put them. */
@@ -339,8 +346,10 @@ async function exchange(m, humans, rung) {
   panel.replaceChildren();
   if (ex.effect) {
     fx('special');
-    await announce(p.special.name, p.special.text, 1.5);
+    explain(null);
+    await announce(p.special.name, p.special.text, 2.6, true);
   }
+  explain(ex.effect ? p.special : null);
   await say(from, ex.text);
   logInsult(ex.author, ex.subject);
   let index;
@@ -360,6 +369,7 @@ async function exchange(m, humans, rung) {
   else await announce('Too slow', `${q.name} had nothing to say`, 1.1);
   if (r.correct) logInsult(r.author, r.subject, r.reply.text);
   await strike(r);
+  explain(null);
   if (q.id !== TRAINER.id && p.id === TRAINER.id && !r.correct) await reveal(r);
 }
 

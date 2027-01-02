@@ -30,6 +30,12 @@ import { pirate } from '../js/data/pirates.js';
 const ctx = document.querySelector('canvas').getContext('2d');
 ctx.translate(-72, -22);
 const { light } = drawScene(ctx, 'harbour', 2, true);
+const sky = ctx.createLinearGradient(0, 22, 0, 66);
+sky.addColorStop(0, 'rgba(0,0,16,.75)');
+sky.addColorStop(0.6, 'rgba(0,0,16,.65)');
+sky.addColorStop(1, 'rgba(0,0,16,0)');
+ctx.fillStyle = sky;
+ctx.fillRect(72, 22, 240, 44);
 for (const [id, side, x, pose] of [['leech', 0, 158, 'high'], ['otto', 1, 226, 'guard']]) {
   const f = new Fighter(id, side, x);
   f.act(pose);

@@ -6,7 +6,7 @@ import { Fighter, pitchOf, portrait } from './art/fighter.js';
 import { ROOM, SCENES, drawScene } from './art/scenes.js';
 import { Pen, canvas } from './art/px.js';
 import { fx, mumble, playTune, setSound, unlock } from './audio.js';
-import { logInsult, persist, save } from './store.js';
+import { clearedCount, logInsult, persist, save } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const [view, speech, banner, effect, panel, screen, pause, pauseButton] = ['view', 'speech', 'banner', 'effect', 'panel', 'screen', 'pause', 'pause-button'].map($);
@@ -423,7 +423,7 @@ function ending(id) {
   world.fighters[1].act('yield');
   world.fighters[1].armed = false;
   verbs([button('Pick another pirate', () => select('arcade')), button('Main menu', title)],
-    el('p', {}, `${pirate(id).name} has the last word. Every rival beaten, and the ladder finished with ${save.cleared.length} of ${PIRATES.length} pirates.`));
+    el('p', {}, `${pirate(id).name} has the last word. Every rival beaten, and the ladder finished with ${clearedCount(PIRATES)} of ${PIRATES.length} pirates.`));
 }
 
 /** Play a single match, then offer a rematch. */
@@ -461,7 +461,7 @@ function select(mode, first = null) {
     const stat = (name, n) => [el('dt', {}, name), el('dd', { attrs: { 'aria-label': `${n} of 5` } }, ...[1, 2, 3, 4, 5].map((i) => el('i', { className: i <= n ? 'on' : '' })))];
     bio.replaceChildren(el('h2', {}, p.name), el('p', { className: 'job' }, p.job),
       el('dl', { className: 'stats' }, ...stat('Thinking time', p.nerve), ...stat('Flair gain', p.flair)),
-      el('p', {}, `${p.special.name}: ${p.special.text.toLowerCase()}.`),
+      el('p', {}, `${p.special.name}: ${p.special.text}.`),
       el('p', { className: 'job' }, `"${LINES[p.id].brains[0]}"`));
   };
   const cards = PIRATES.map((p) => {

@@ -79,12 +79,12 @@ const LOOKS = {
       '..o...oo...o...', '..oo.oyo..oo...', '.ooyooyyooyo...', '.oOyyoyyoyoo...', '.oOooyoooooo...', '.OkkkkgGgkgG...', '..OOssgggsgg...', '..Osssssssss...',
       '..Sssssvesvs...', '..SsssxsssSS...', '..Ssssssssss...', '..SSsssssmm....', '...SSssssnn....', '...SSSsss......'],
   },
-  vane: {
-    wide: 7, skin: '#f0d8c8', sleeve: '#b83868', coat: '#b83868', legs: '#f0e8d8', boots: '#281820', blade: 24, tails: 15, cravat: true, buttons: '#f0c850', pitch: 225, neck: 6,
-    inks: { w: '#f8f8ff', W: '#a8a8c8', k: '#281820', r: '#e89098', g: '#f0c850' },
+  kitty: {
+    wide: 7, skin: '#e0a888', sleeve: '#40405c', coat: '#40405c', legs: '#40405c', boots: '#8a2444', blade: 21, curve: 3, sash: '#c82c50', tail: '#40405c', bell: '#f0c850', glow: '#78f858', pitch: 270, neck: 6,
+    inks: { k: '#302e48', K: '#5c5c80', i: '#c87088', h: '#a83c20', H: '#e07030', g: '#f0c850', l: '#d82848' },
     head: [
-      '....wwwww......', '...wwwWwww.....', '..wwWwwwwww....', '..wWwwwwWww....', '..wwwwWwwsss...', '.wwWwwwssssss..', '.wWWwwsskkskk..', '..wwWsssvegeg..',
-      '.wwW.ssssssSSS.', '.wWWksssrssS...', 'kkww.Sssskkkk.k', '.k...Ssssmm.kk.', '......Sssnn....', '.....wwwww.....'],
+      '...k.....k.....', '...kk...kkk....', '...kikkkkik....', '...kkKKKkkk....', '..kkKKkkkkkk...', '..kkKkkkkkkk...', '.hhkkkkkkkkk...', 'hHhkkkeekkee...',
+      'hHhksskkskkS...', 'hHhhssssssSS...', 'hhHgsSsssss....', '.hHhSSssllm....', '.hh..SSsnnn....', 'hh...SSsS......'],
   },
   otto: {
     wide: 10, skin: '#d84898', sleeve: '#d84898', coat: '#383080', legs: '#d84898', boots: '#d84898', blade: 20, curve: 3, tentacles: true, buttons: '#f0c850', pitch: 180, neck: 8,
@@ -251,6 +251,10 @@ function body(p, L, q, o) {
   p.limb(...off, ...offHand, arm, arm - 0.8, L.sleeve, 1);
   p.limb(...offHand, ...offHand, 2.6, 2.6, L.skin, 1);
 
+  if (L.tail) {
+    const curl = [[-half * 0.6, hy], [-half - 5, hy + 5], [-half - 10, hy + 3], [-half - 12 + o.sway, hy - 4], [-half - 10 + o.sway * 2, hy - 9]];
+    for (let i = 1; i < curl.length; i++) p.limb(...curl[i - 1], ...curl[i], 2.6, 2.4, L.tail);
+  }
   if (L.tails) {
     const back = -half - 4 - q.b1 * 0.06 + o.sway;
     p.shape(L.coat, [-half, hy - 3, half * 0.5, hy - 2, half * 0.2, hy + L.tails * 0.8, back, hy + L.tails], 1);
@@ -308,7 +312,7 @@ function body(p, L, q, o) {
     p.dot(-half, hy - 3, '#f8f4e8');
   }
   if (L.buttons) for (let i = 0; i < 4; i++) p.dot(nx * (1 - i / 5) + half * 0.45, ny + 4 + i * 3, L.buttons);
-  if (L.cravat) for (const [x, y] of [[0, 1], [1, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 4], [1, 4]]) p.dot(nx + x, ny + y, y > 3 ? '#a8a8c8' : '#f8f8ff');
+  if (L.bell) for (const [x, y] of [[0, 2], [1, 2], [2, 2], [1, 3]]) p.dot(nx + x, ny + y, y > 2 ? '#a06820' : L.bell);
   if (!L.apron) for (let x = -Math.floor(half * 0.9); x <= half * 0.9; x++) { p.dot(x, hy, L.sash ?? L.belt ?? '#402418'); if (L.sash) p.dot(x, hy + 1, tones(L.sash)[0]); }
   if (!L.sash && !L.apron) { p.dot(half * 0.3, hy, '#f0c850'); p.dot(half * 0.3 + 1, hy, '#f0c850'); }
   if (L.sash) p.limb(-half * 0.5, hy + 1, -half * 0.8 + o.sway, hy + 7, 1.6, 1.6, L.sash);

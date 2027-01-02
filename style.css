@@ -33,6 +33,9 @@ p { line-height: 1.3; }
 #banner { position: absolute; inset: 14% 0 auto; text-align: center; font-size: 5em; font-weight: 700; line-height: 1; color: #fff; text-shadow: var(--outline); }
 #banner small { display: block; font-size: .5em; font-weight: 600; color: var(--gold); margin-top: .4em; text-shadow: var(--outline); }
 
+#effect { position: absolute; top: 17.7em; left: 0; right: 0; z-index: 1; padding: 0 .8em; font-size: var(--body); line-height: 1.1; text-align: center; text-shadow: var(--outline); pointer-events: none; }
+#effect b { color: var(--gold); font-weight: 600; margin-right: .3em; }
+
 #pause-button { position: absolute; top: 0; right: 0; min-width: 44px; min-height: 44px; padding: .4em 1em; color: var(--bone); text-align: right; text-shadow: var(--outline); }
 
 #panel { position: absolute; inset: auto 0 0; height: 29.63%; background: var(--night); padding: .8em 2em; display: flex; flex-direction: column; gap: .5em; }
@@ -120,6 +123,8 @@ legend { float: left; font-size: var(--small); color: var(--dim); }
   #speech.high { bottom: 60%; }
   #screen h1 { font-size: 4.6em; }
   #panel { inset: 39.58vw 0 0; height: auto; padding: 1.4em 2em 2em; gap: 1em; }
+  #effect { top: 39.58vw; padding: .7em 1em 0; line-height: 1.2; }
+  #effect:not([hidden]) + #panel, #panel:has(.signature) { padding-top: 7em; }
   #panel header { flex-wrap: wrap; gap: .8em; }
   #choices, #choices.six { grid-template-columns: 1fr; grid-auto-rows: minmax(3.2em, auto); align-content: start; gap: .6em; flex: none; }
   .choice, #choices.six .choice { font-size: 2.1em; line-height: 1.15; padding: .5em; background: var(--plank); }

@@ -17,13 +17,16 @@ function lateCanvas() {
   return node;
 }
 
-test.beforeEach((t) => {
-  t.before = globalThis.document;
+let realDocument;
+/** Stand in a document that makes late-copying canvases. */
+test.beforeEach(() => {
+  realDocument = globalThis.document;
   globalThis.document = { createElement: lateCanvas };
 });
-test.afterEach((t) => {
-  if (t.before === undefined) delete globalThis.document;
-  else globalThis.document = t.before;
+/** Put the document back as it was. */
+test.afterEach(() => {
+  if (realDocument === undefined) delete globalThis.document;
+  else globalThis.document = realDocument;
 });
 
 /** Check two fighters drawn in one frame keep their own looks when copies happen late. */

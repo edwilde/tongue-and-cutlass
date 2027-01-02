@@ -77,7 +77,8 @@ The picture shown when the link is shared is `docs/share-card.png`. To change it
 <http://localhost:8017/docs/share-card.html>.
 
 To record the walkthrough again, run `npm start`, then `node scripts/record-walkthrough.mjs`. It
-needs ffmpeg and Playwright with Chromium.
+needs ffmpeg and Playwright with Chromium. If `playwright-core` is not installed where Node can find it,
+set `PLAYWRIGHT` to its path.
 
 ## Credits
 

@@ -136,7 +136,7 @@ function tones(hex) {
   return shades.get(hex);
 }
 
-/** Make a blank sprite canvas and its pixels. Every sprite needs its own: Safari copies canvases late, so a shared one shows the wrong pirate. */
+/** Make a blank sprite canvas and its pixels, for one sprite only and never shared. */
 function blankSheet() {
   const node = canvas(W, H);
   const ctx = node.getContext('2d');

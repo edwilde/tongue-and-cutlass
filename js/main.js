@@ -142,7 +142,7 @@ function choose({ title, options, seconds, effect = null, special = null, stock 
     });
     c.fill = el('i');
     c.time = el('div', { className: 'time' }, c.fill);
-    const toggle = special && el('button', { type: 'button', className: 'signature', attrs: { 'aria-pressed': 'false', 'aria-describedby': 'effect' }, onclick: () => {
+    const toggle = special && el('button', { type: 'button', className: 'signature', title: special.text, attrs: { 'aria-pressed': 'false' }, onclick: () => {
       c.special = !c.special;
       toggle.setAttribute('aria-pressed', String(c.special));
       explain(c.special ? special : null);

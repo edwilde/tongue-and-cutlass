@@ -29,6 +29,7 @@ await page.addInitScript(() => {
   performance.now = () => now;
   window.requestAnimationFrame = (f) => waiting.push(f);
   Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  /** Step the game clock on, running the frames that fall due. */
   window.advance = async (seconds) => {
     for (let left = seconds; left > 0.001; left -= 0.05) {
       now += 50;

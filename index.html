@@ -3,9 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tongue and Cutlass</title>
-<meta name="description" content="A one-on-one pirate fighting game where the insults do the damage.">
+<title>Tongue and Cutlass: a pirate insult swordfighting game</title>
+<meta name="description" content="A free pirate fighting game for the browser where the insults do the damage. Pick one of 12 pirates, answer back, and drive your rival back three steps.">
+<link rel="canonical" href="https://edwilde.github.io/tongue-and-cutlass/">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tongue and Cutlass">
+<meta property="og:title" content="Tongue and Cutlass">
+<meta property="og:description" content="A pirate fighting game where the insults do the damage. Free to play in your browser.">
+<meta property="og:url" content="https://edwilde.github.io/tongue-and-cutlass/">
+<meta property="og:locale" content="en_GB">
+<meta property="og:image" content="https://edwilde.github.io/tongue-and-cutlass/docs/share-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two pixel-art pirates cross swords on a moonlit quay. A ship's surgeon tells an octopus: I looked in your ear and saw daylight.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": ["VideoGame", "WebApplication"],
+  "name": "Tongue and Cutlass",
+  "description": "A pirate fighting game for the browser where the insults do the damage. Pick one of 12 pirates, trade insults and comebacks, and drive your rival back three steps.",
+  "url": "https://edwilde.github.io/tongue-and-cutlass/",
+  "image": "https://edwilde.github.io/tongue-and-cutlass/docs/share-card.png",
+  "genre": ["Fighting", "Comedy"],
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "Requires JavaScript",
+  "gamePlatform": "Web browser",
+  "playMode": ["https://schema.org/SinglePlayer", "https://schema.org/MultiPlayer"],
+  "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 1, "maxValue": 2 },
+  "inLanguage": "en",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "edwilde", "url": "https://github.com/edwilde" },
+  "sameAs": "https://github.com/edwilde/tongue-and-cutlass"
+}
+</script>
 <link rel="icon" href="favicon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,10 +54,9 @@
     <button id="pause-button" type="button" class="btn" hidden>Pause</button>
   </div>
   <div id="panel" hidden></div>
-  <section id="screen"></section>
+  <section id="screen"><h1>Tongue and Cutlass</h1><noscript><p class="nojs">A pirate fighting game where the insults do the damage. It needs JavaScript to run.</p></noscript></section>
   <dialog id="pause" aria-labelledby="pause-title"></dialog>
 </main>
-<noscript>Tongue and Cutlass needs JavaScript.</noscript>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

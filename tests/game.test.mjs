@@ -127,9 +127,9 @@ test('signature moves do what they say', () => {
   assert.equal(signature('gale', false).ex.seconds, full / 2);
   assert.equal(signature('agnes', false).m.lead, 2);
   assert.equal(signature('agnes', true).m.lead, -1);
-  assert.equal(signature('vane', true).m.lead, 0);
-  assert.equal(signature('vane', true).m.attacker, 1);
-  assert.equal(signature('vane', false).m.lead, 1);
+  assert.equal(signature('kitty', true).m.lead, 0);
+  assert.equal(signature('kitty', true).m.attacker, 1);
+  assert.equal(signature('kitty', false).m.lead, 1);
   assert.equal(signature('brisket', true).m.attacker, 0);
   assert.equal(signature('brisket', true).m.lead, -1);
   assert.equal(signature('leech', false, (m) => { m.sides[1].meter = 60; }).m.sides[1].meter, 0);

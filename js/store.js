@@ -17,6 +17,9 @@ export function persist() {
   }
 }
 
+/** Count the pirates on a roster whose ladder has been finished. */
+export const clearedCount = (roster) => roster.filter((p) => save.cleared.includes(p.id)).length;
+
 /** Note an insult in the logbook, with the comeback that beat it when there was one. */
 export function logInsult(pirateId, subject, comeback = null) {
   const key = `${pirateId}:${subject}`;
